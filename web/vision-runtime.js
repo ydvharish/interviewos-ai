@@ -1,5 +1,6 @@
 import {orientation} from './pose.js';
 
+const PHONE_CONFIDENCE = 0.45;
 const assets = new URL('./assets/vision/',import.meta.url);
 async function runtime() {
   const sdk = await import(new URL('vision_bundle.mjs',assets).href);
@@ -21,13 +22,13 @@ export async function loadPhoneDetector() {
   const {sdk:{ObjectDetector},fileset}=await runtime();
   return ObjectDetector.createFromOptions(fileset,{
     baseOptions:{modelAssetPath:new URL('efficientdet_lite0_int8.tflite',assets).href,delegate:'CPU'},
-    runningMode:'VIDEO',maxResults:3,scoreThreshold:0.55,categoryAllowlist:['cell phone']
+    runningMode:'VIDEO',maxResults:3,scoreThreshold:PHONE_CONFIDENCE,categoryAllowlist:['cell phone']
   });
 }
 
 export function phoneVisible(result) {
   return result?.detections?.some(detection => detection.categories?.some(category =>
-    category.categoryName === 'cell phone' && category.score >= 0.55)) || false;
+    category.categoryName === 'cell phone' && category.score >= PHONE_CONFIDENCE)) || false;
 }
 
 export async function createCameraTracker(wantPhone) {
