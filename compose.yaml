@@ -1,0 +1,16 @@
+services:
+  interviewos:
+    build:
+      context: .
+      args:
+        INSTALL_VISION: ${INSTALL_VISION:-0}
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - sessions:/data
+    restart: unless-stopped
+volumes:
+  sessions:
