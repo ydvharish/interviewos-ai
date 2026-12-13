@@ -5,7 +5,7 @@
 Use Python 3.13 or 3.14 with SQLite support. Windows PowerShell can use `py -3 -m venv .venv` followed by `.venv\Scripts\Activate.ps1`. On Linux/macOS run `python3 -m venv .venv` followed by `. .venv/bin/activate`. Inside the environment:
 
 ```sh
-python -m pip install -r requirements.txt
+python -m pip install -c requirements.lock -r requirements.txt
 python -m backend.app
 ```
 
