@@ -1,0 +1,496 @@
+[
+  {
+    "id": "fixture-01",
+    "skill": "Python",
+    "role": "Data ingestion intern",
+    "profile": "Used Python generators to read daily telemetry files.",
+    "expected_skills": [
+      "Python"
+    ],
+    "topic": "lazy iteration",
+    "beginner": "What does yield do?",
+    "intermediate": "How would you stream a huge input file?",
+    "advanced": "Design bounded-memory ingestion with backpressure and safe restart.",
+    "partial": "yield suspends the generator and preserves local state.",
+    "reference": "Read one record at a time. Track checkpoints and limit queued records because a slow consumer can exhaust memory.",
+    "incorrect": "Yield returns all records at once."
+  },
+  {
+    "id": "fixture-02",
+    "skill": "Python",
+    "role": "Release tooling developer",
+    "profile": "Maintained Python release scripts and Git hooks.",
+    "expected_skills": [
+      "Python",
+      "Git"
+    ],
+    "topic": "mutable defaults",
+    "beginner": "When is a Python default argument constructed?",
+    "intermediate": "Why might a list accumulate values between calls?",
+    "advanced": "How would you migrate a public API with shared mutable defaults?",
+    "partial": "During function definition.",
+    "reference": "Use a None sentinel and construct a new list in the function. Test consecutive calls and compatibility for callers that supply lists.",
+    "incorrect": "Every call constructs a fresh default list."
+  },
+  {
+    "id": "fixture-03",
+    "skill": "SQL",
+    "role": "Reporting analyst",
+    "profile": "Wrote weekly PostgreSQL reporting queries.",
+    "expected_skills": [
+      "SQL"
+    ],
+    "topic": "outer joins",
+    "beginner": "What does a left join preserve?",
+    "intermediate": "How do you keep customers with no orders in a report?",
+    "advanced": "How would you validate correctness and latency of a large outer join?",
+    "partial": "All rows of the left table.",
+    "reference": "Place predicates on optional rows in the join condition. Check null extensions, multiplicity and an execution plan using representative data.",
+    "incorrect": "Left joins remove customers without a match."
+  },
+  {
+    "id": "fixture-04",
+    "skill": "SQL",
+    "role": "Warehouse developer",
+    "profile": "Built MySQL indexing plans for warehouse inventory.",
+    "expected_skills": [
+      "SQL"
+    ],
+    "topic": "indexes",
+    "beginner": "What does a database index store?",
+    "intermediate": "When can indexing a column hurt throughput?",
+    "advanced": "Design an index rollout with high write traffic and a strict latency target.",
+    "partial": "An auxiliary lookup structure keyed by one or more columns.",
+    "reference": "Balance faster reads against write amplification and storage. Measure a representative workload and compare query plans before rollout.",
+    "incorrect": "An index always accelerates every write."
+  },
+  {
+    "id": "fixture-05",
+    "skill": "SQL",
+    "role": "Application engineer",
+    "profile": "Maintained a SQLite scheduling service and unit testing suite.",
+    "expected_skills": [
+      "SQL",
+      "Testing"
+    ],
+    "topic": "isolation",
+    "beginner": "What does transaction isolation control?",
+    "intermediate": "How would you avoid two clients allocating the same slot?",
+    "advanced": "Design concurrent scheduling with safe retries and prove the invariant.",
+    "partial": "What other transactions can observe during concurrent changes.",
+    "reference": "Reserve in a transaction with a unique constraint. Handle conflicts and test concurrent requests because a read before a write can race.",
+    "incorrect": "A separate existence check always prevents duplicate writes."
+  },
+  {
+    "id": "fixture-06",
+    "skill": "JavaScript",
+    "role": "Web developer",
+    "profile": "Used JavaScript to load a catalogue asynchronously.",
+    "expected_skills": [
+      "JavaScript"
+    ],
+    "topic": "promises",
+    "beginner": "What is a promise?",
+    "intermediate": "How should a UI handle a rejected promise?",
+    "advanced": "Coordinate cancellation, retries and stale responses in a search box.",
+    "partial": "A value representing a pending, fulfilled or rejected operation.",
+    "reference": "Catch errors, cancel obsolete requests or track their identities, and update state only for the current query. Bound retries for transient errors.",
+    "incorrect": "Every promise resolves immediately."
+  },
+  {
+    "id": "fixture-07",
+    "skill": "React",
+    "role": "UI engineer",
+    "profile": "Built editable React tables using TypeScript.",
+    "expected_skills": [
+      "React",
+      "TypeScript"
+    ],
+    "topic": "list keys",
+    "beginner": "Why do list items need keys?",
+    "intermediate": "What breaks when index keys are used for reordered inputs?",
+    "advanced": "Design virtualization that preserves item editing state across reorder and refresh.",
+    "partial": "Keys identify sibling elements across renders.",
+    "reference": "Use a stable item ID as the key and keep edits by that ID. Test reorder, deletion, and virtualization because positions can change.",
+    "incorrect": "The current row position is always a stable item identity."
+  },
+  {
+    "id": "fixture-08",
+    "skill": "React",
+    "role": "Product engineer",
+    "profile": "Implemented React subscriptions and used Playwright for UI checks.",
+    "expected_skills": [
+      "React",
+      "Testing"
+    ],
+    "topic": "effects",
+    "beginner": "What is effect cleanup?",
+    "intermediate": "How do you prevent an old subscription updating a new view?",
+    "advanced": "Design a subscription lifecycle that survives reconnect and remount without duplicate events.",
+    "partial": "Cleanup releases resources from an effect.",
+    "reference": "Unsubscribe when dependencies change and ignore stale work. Deduplicate events by identity and test mount, unmount, and reconnect.",
+    "incorrect": "Cleanup only runs when the application closes."
+  },
+  {
+    "id": "fixture-09",
+    "skill": "Docker",
+    "role": "Platform intern",
+    "profile": "Containerized a Python worker with Docker.",
+    "expected_skills": [
+      "Docker",
+      "Python"
+    ],
+    "topic": "volumes",
+    "beginner": "What is a Docker volume?",
+    "intermediate": "How do you retain state while replacing a container?",
+    "advanced": "Plan a database container migration with rollback and verified persistence.",
+    "partial": "A storage location managed independently of container lifetime.",
+    "reference": "Mount a persistent volume, test a backup restore, and verify compatibility before switching traffic. Preserve rollback capability.",
+    "incorrect": "Removing a container guarantees that every external volume is erased."
+  },
+  {
+    "id": "fixture-10",
+    "skill": "Docker",
+    "role": "Build engineer",
+    "profile": "Optimized Docker builds for a Linux service.",
+    "expected_skills": [
+      "Docker",
+      "Linux"
+    ],
+    "topic": "layers",
+    "beginner": "How are container image layers reused?",
+    "intermediate": "Why copy dependencies before application code?",
+    "advanced": "Build a reproducible cache strategy for several services and frequent dependency changes.",
+    "partial": "Layers form reusable filesystem changes.",
+    "reference": "Separate stable dependency inputs from frequent source edits. Pin dependency versions and measure cold and warm builds.",
+    "incorrect": "Changing a late layer always invalidates every earlier layer."
+  },
+  {
+    "id": "fixture-11",
+    "skill": "Git",
+    "role": "Release coordinator",
+    "profile": "Maintained Git history and release tags for a small team.",
+    "expected_skills": [
+      "Git"
+    ],
+    "topic": "reverts",
+    "beginner": "What does git revert create?",
+    "intermediate": "How would you undo a shared commit without rewriting history?",
+    "advanced": "Plan a dependency-aware rollback of a multi-service release in shared version history.",
+    "partial": "A new commit that reverses a change.",
+    "reference": "Revert with a new commit, resolve dependent changes, and test compatibility with already deployed components. Retain traceable release history.",
+    "incorrect": "Revert erases all existing commit history."
+  },
+  {
+    "id": "fixture-12",
+    "skill": "Git",
+    "role": "Developer tooling engineer",
+    "profile": "Diagnosed regressions using Git and pytest.",
+    "expected_skills": [
+      "Git",
+      "Testing"
+    ],
+    "topic": "bisect",
+    "beginner": "What question does bisection answer?",
+    "intermediate": "How would you locate the first revision with a reproducible failure?",
+    "advanced": "How would you address flaky tests while bisecting a large history?",
+    "partial": "Which change first introduced the observed regression.",
+    "reference": "Start from known good and bad revisions. Automate a reliable test, repeat uncertain observations, and skip unbuildable revisions.",
+    "incorrect": "Bisect proves causation even when test results are random."
+  },
+  {
+    "id": "fixture-13",
+    "skill": "Linux",
+    "role": "Systems intern",
+    "profile": "Managed Ubuntu file permissions for an analytics team.",
+    "expected_skills": [
+      "Linux"
+    ],
+    "topic": "permissions",
+    "beginner": "What do read and execute permissions mean on a directory?",
+    "intermediate": "Why can a user list filenames but fail to open a file inside?",
+    "advanced": "Design group permissions for shared data with separate read and update responsibilities.",
+    "partial": "Read allows listing names and execute allows traversing a directory.",
+    "reference": "Grant traversal on each ancestor and appropriate permissions on files. Verify behavior using test identities for each group.",
+    "incorrect": "Read permission on a parent directory always permits opening every file."
+  },
+  {
+    "id": "fixture-14",
+    "skill": "Linux",
+    "role": "Reliability engineer",
+    "profile": "Investigated Linux services using resource metrics.",
+    "expected_skills": [
+      "Linux"
+    ],
+    "topic": "resource diagnosis",
+    "beginner": "What is the difference between CPU and I/O wait?",
+    "intermediate": "How would you distinguish a busy process from one waiting on storage?",
+    "advanced": "Plan measurements to separate contention, queuing and saturation in a high-load service.",
+    "partial": "CPU time is execution and I/O wait reflects waiting related to input or output.",
+    "reference": "Compare throughput, latency, CPU utilization and storage queues under representative load. Test one change at a time against a baseline.",
+    "incorrect": "High load average proves all cores are executing useful work."
+  },
+  {
+    "id": "fixture-15",
+    "skill": "Data Structures",
+    "role": "Algorithms tutor",
+    "profile": "Taught data structures and demonstrated Python examples.",
+    "expected_skills": [
+      "Data Structures",
+      "Python"
+    ],
+    "topic": "queues",
+    "beginner": "Which item leaves a FIFO queue first?",
+    "intermediate": "Why prefer a deque to removing the front of a Python list?",
+    "advanced": "Design a bounded work queue with fairness and backpressure.",
+    "partial": "The first item inserted is the first removed.",
+    "reference": "Deque operations at both ends avoid shifting list elements. Bound the queue and define a policy for producers when it is full.",
+    "incorrect": "FIFO means the newest item is always taken first."
+  },
+  {
+    "id": "fixture-16",
+    "skill": "Data Structures",
+    "role": "Routing engineer",
+    "profile": "Used algorithms to compute paths in a route planner.",
+    "expected_skills": [
+      "Data Structures"
+    ],
+    "topic": "shortest paths",
+    "beginner": "What does BFS compute in an unweighted graph?",
+    "intermediate": "When does BFS give an incorrect weighted shortest path?",
+    "advanced": "Select a shortest-path approach with changing edge weights and latency constraints.",
+    "partial": "It finds a path with the fewest edges.",
+    "reference": "Use BFS for equal edge costs and Dijkstra for nonnegative unequal costs. Recompute or invalidate cached routes when weights change.",
+    "incorrect": "BFS minimizes arbitrary edge weights by default."
+  },
+  {
+    "id": "fixture-17",
+    "skill": "Machine Learning",
+    "role": "ML intern",
+    "profile": "Trained scikit-learn classifiers for product demand.",
+    "expected_skills": [
+      "Machine Learning"
+    ],
+    "topic": "data leakage",
+    "beginner": "What is train-test leakage?",
+    "intermediate": "Why fit a scaler on training data only?",
+    "advanced": "Design a time-aware evaluation pipeline that prevents leakage across users and time.",
+    "partial": "Held-out information affects training or model selection.",
+    "reference": "Split by time and entity before fitting transformations. Test on an untouched future period and audit feature availability at prediction time.",
+    "incorrect": "Using holdout labels during feature selection cannot leak information."
+  },
+  {
+    "id": "fixture-18",
+    "skill": "Machine Learning",
+    "role": "Applied scientist",
+    "profile": "Evaluated PyTorch models on imbalanced classes.",
+    "expected_skills": [
+      "Machine Learning"
+    ],
+    "topic": "classification metrics",
+    "beginner": "How is recall computed?",
+    "intermediate": "When would high accuracy hide unacceptable false negatives?",
+    "advanced": "Choose and validate a decision threshold under changing class balance and asymmetric costs.",
+    "partial": "True positives divided by all actual positives.",
+    "reference": "Compare precision and recall by threshold, specify the cost of missed cases, and monitor drift and subgroup uncertainty.",
+    "incorrect": "Recall is true negatives divided by all predicted negatives."
+  },
+  {
+    "id": "fixture-19",
+    "skill": "Data Analysis",
+    "role": "Data scientist",
+    "profile": "Analyzed experiments in pandas and NumPy.",
+    "expected_skills": [
+      "Data Analysis"
+    ],
+    "topic": "weighted averages",
+    "beginner": "What is a weighted average?",
+    "intermediate": "How should you aggregate conversion rates across cohorts?",
+    "advanced": "How would you detect a misleading aggregate trend caused by a changing population mix?",
+    "partial": "A sum of values multiplied by weights divided by total weight.",
+    "reference": "Use denominators appropriate to each cohort and compare within-cohort trends. Inspect population mix and uncertainty before interpreting an overall change.",
+    "incorrect": "A simple mean of cohort rates is always the pooled rate."
+  },
+  {
+    "id": "fixture-20",
+    "skill": "Data Analysis",
+    "role": "Analytics engineer",
+    "profile": "Cleaned missing observations using pandas and SQL.",
+    "expected_skills": [
+      "Data Analysis",
+      "SQL"
+    ],
+    "topic": "missing data",
+    "beginner": "How does a missing value differ from zero?",
+    "intermediate": "How would you report averages with incomplete observations?",
+    "advanced": "Assess bias from missing data when collection failures depend on the outcome.",
+    "partial": "A missing value indicates unavailable information while zero is an observed quantity.",
+    "reference": "Report missingness and denominators. Compare missingness across groups and test sensitivity to assumptions before imputing values.",
+    "incorrect": "Replacing every missing value with zero always removes bias."
+  },
+  {
+    "id": "fixture-21",
+    "skill": "LLMs",
+    "role": "Evaluation engineer",
+    "profile": "Designed LLM rubrics and used Docker for reproducibility.",
+    "expected_skills": [
+      "LLMs",
+      "Docker"
+    ],
+    "topic": "evaluation rubrics",
+    "beginner": "Why use a rubric to rate generated answers?",
+    "intermediate": "How would you resolve disagreement between two raters?",
+    "advanced": "Design a blinded comparison with calibration, uncertainty, and reproducible review.",
+    "partial": "A rubric states the criteria for judgment.",
+    "reference": "Calibrate on examples, blind model identities, measure agreement, and review systematic disagreement. Report uncertainty instead of inferring a win from one response.",
+    "incorrect": "A rubric guarantees unanimous and correct judgments."
+  },
+  {
+    "id": "fixture-22",
+    "skill": "LLMs",
+    "role": "Search engineer",
+    "profile": "Built a RAG prototype for an internal help centre.",
+    "expected_skills": [
+      "LLMs"
+    ],
+    "topic": "retrieval evaluation",
+    "beginner": "What is retrieval in a question-answering system?",
+    "intermediate": "How do you distinguish a retrieval miss from a generation error?",
+    "advanced": "Evaluate a retrieval pipeline after a corpus update under limited labeling budget.",
+    "partial": "It selects relevant evidence from a collection.",
+    "reference": "Measure retrieval coverage separately from answer grounding and correctness. Sample changed and unchanged topics and compare against judged evidence.",
+    "incorrect": "A fluent response proves the retrieved evidence was sufficient."
+  },
+  {
+    "id": "fixture-23",
+    "skill": "System Design",
+    "role": "Distributed services engineer",
+    "profile": "Designed distributed systems with Go.",
+    "expected_skills": [
+      "System Design",
+      "Go"
+    ],
+    "topic": "idempotency",
+    "beginner": "What is an idempotent operation?",
+    "intermediate": "How should a server handle a retried submission?",
+    "advanced": "Design an idempotency scheme with concurrent requests, expiration, and crash recovery.",
+    "partial": "Repeating the operation has the same intended effect.",
+    "reference": "Use a stable request key and transactional uniqueness. Persist the result with the underlying write and reject conflicting reuse.",
+    "incorrect": "Giving every retry a new request key guarantees deduplication."
+  },
+  {
+    "id": "fixture-24",
+    "skill": "System Design",
+    "role": "Backend architect",
+    "profile": "Documented system design for a cache-backed catalogue.",
+    "expected_skills": [
+      "System Design"
+    ],
+    "topic": "caching",
+    "beginner": "What is a cache hit?",
+    "intermediate": "How would a stale cache entry affect a catalogue?",
+    "advanced": "Compare invalidation strategies under hot keys, failing origins, and strict freshness targets.",
+    "partial": "The requested item is available in the cache.",
+    "reference": "Choose a freshness policy, bound expiry, and protect the origin during refill. Measure staleness and hit rate under hot-key load.",
+    "incorrect": "A high cache hit rate proves every cached value is fresh."
+  },
+  {
+    "id": "fixture-25",
+    "skill": "APIs",
+    "role": "API developer",
+    "profile": "Built RESTful endpoints using Flask.",
+    "expected_skills": [
+      "APIs"
+    ],
+    "topic": "pagination",
+    "beginner": "Why paginate a large collection?",
+    "intermediate": "What can go wrong with offset pagination during concurrent inserts?",
+    "advanced": "Design repeatable cursor pagination when order keys collide and data changes.",
+    "partial": "Pagination breaks a result into bounded pages.",
+    "reference": "Use deterministic ordering with a unique tiebreaker; encode the last key in a cursor. Select snapshot semantics if repeatable results are required.",
+    "incorrect": "Sorting on a timestamp alone always gives a unique order."
+  },
+  {
+    "id": "fixture-26",
+    "skill": "APIs",
+    "role": "Backend developer",
+    "profile": "Implemented FastAPI request validation and pytest checks.",
+    "expected_skills": [
+      "APIs",
+      "Testing"
+    ],
+    "topic": "input contracts",
+    "beginner": "Why validate incoming fields?",
+    "intermediate": "How should an API respond to an unsupported configuration?",
+    "advanced": "Evolve an API schema while preserving legacy clients and rejecting ambiguous input.",
+    "partial": "Validation enforces the interface contract.",
+    "reference": "Validate type, range and combinations. Return actionable field errors and version incompatible changes; test with older client payloads.",
+    "incorrect": "A successful JSON parse proves every field is valid."
+  },
+  {
+    "id": "fixture-27",
+    "skill": "Testing",
+    "role": "Quality analyst",
+    "profile": "Used Selenium and Java for browser regression checks.",
+    "expected_skills": [
+      "Testing",
+      "Java"
+    ],
+    "topic": "test isolation",
+    "beginner": "What is a test fixture?",
+    "intermediate": "Why might tests pass alone but fail when run together?",
+    "advanced": "Design a parallel test strategy with shared dependencies and deterministic cleanup.",
+    "partial": "A fixture sets up the data or resources required by a test.",
+    "reference": "Isolate state and avoid relying on execution order. Use unique test data, cleanup, and repeat runs to detect unintended shared state.",
+    "incorrect": "Running all tests serially proves they are isolated."
+  },
+  {
+    "id": "fixture-28",
+    "skill": "Cloud",
+    "role": "Cloud developer",
+    "profile": "Operated AWS services and wrote cost reports.",
+    "expected_skills": [
+      "Cloud"
+    ],
+    "topic": "rate limits",
+    "beginner": "What does a service rate limit restrict?",
+    "intermediate": "How should a client react to temporary quota exhaustion?",
+    "advanced": "Design tenant-aware admission control across multiple quota windows and restarts.",
+    "partial": "The allowed number of operations or units within a period.",
+    "reference": "Reserve realistic capacity atomically, honor retry intervals, and persist usage. Fall back when a retry would exceed the user deadline.",
+    "incorrect": "Retrying immediately without a cap guarantees availability."
+  },
+  {
+    "id": "fixture-29",
+    "skill": "Kubernetes",
+    "role": "Operations engineer",
+    "profile": "Deployed Kubernetes workloads with Docker images.",
+    "expected_skills": [
+      "Kubernetes",
+      "Docker"
+    ],
+    "topic": "readiness",
+    "beginner": "What is a readiness probe?",
+    "intermediate": "How does readiness differ from a restart policy?",
+    "advanced": "Design rollout checks that account for a slow warmup and a transient dependency outage.",
+    "partial": "A readiness probe determines whether a workload can receive traffic.",
+    "reference": "Gate traffic until ready, use separate liveness and startup signals, and test rollout behavior while dependencies recover.",
+    "incorrect": "Every readiness failure must immediately restart all workloads."
+  },
+  {
+    "id": "fixture-30",
+    "skill": "C++",
+    "role": "Performance developer",
+    "profile": "Optimized C++ container use for image processing.",
+    "expected_skills": [
+      "C++"
+    ],
+    "topic": "ownership",
+    "beginner": "Why use RAII for resource lifetime?",
+    "intermediate": "How does scope-based cleanup behave when an exception occurs?",
+    "advanced": "Design ownership transfer for a resource across asynchronous tasks with cancellation.",
+    "partial": "RAII ties resource cleanup to object lifetime.",
+    "reference": "Use explicit ownership, destructors, and a clear transfer policy. Check cancellation paths and test that each resource is released once.",
+    "incorrect": "RAII only releases resources on a normal return."
+  }
+]
