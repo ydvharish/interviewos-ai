@@ -1,0 +1,153 @@
+"""Load the installed MediaPipe model and infer on one blank frame in Chromium."""
+import argparse
+import hashlib
+import json
+import mimetypes
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import subprocess
+import tempfile
+from threading import Event, Thread
+from time import monotonic
+
+if __package__:
+    from .install_vision import DEFAULT_DEST, MODEL_HASH, REQUIRED, VERSION
+else:
+    from install_vision import DEFAULT_DEST, MODEL_HASH, REQUIRED, VERSION
+
+PAGE = b"""<!doctype html><meta charset="utf-8"><title>Local vision test</title>
+<canvas width="256" height="256"></canvas><script type="module" src="/check.js"></script>"""
+
+CHECK = b"""
+import {loadLocalDetector} from './vision-runtime.js';
+let detector;
+const violations = [];
+addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
+const started = performance.now();
+let result;
+try {
+  detector = await loadLocalDetector();
+  const canvas = document.querySelector('canvas');
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#808080';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const prediction = detector.detectForVideo(canvas, performance.now());
+  result = {faces:prediction.faceLandmarks.length, elapsed_ms:Math.round(performance.now()-started)};
+} catch (e) { result = {error:e.message || String(e)}; }
+finally { detector?.close(); }
+await new Promise(resolve => setTimeout(resolve, 30));
+await fetch('/result', {method:'POST', headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({...result,violations})});
+"""
+
+
+def validate(assets):
+    manifest = json.loads((assets / "versions.json").read_text(encoding="utf-8"))
+    if manifest.get("sdk") != VERSION or manifest.get("model_sha256") != MODEL_HASH:
+        raise ValueError("Asset manifest does not match the pinned runtime")
+    data = (assets / "face_landmarker.task").read_bytes()
+    if len(data) != 3_758_596 or hashlib.sha256(data).hexdigest() != MODEL_HASH:
+        raise ValueError("Installed model bytes do not match the pinned Google model")
+    for filename in REQUIRED:
+        path = assets / filename
+        if not path.is_file() or path.stat().st_size < 100:
+            raise ValueError(f"Missing or empty SDK asset: {filename}")
+        if filename.endswith(".wasm"):
+            with path.open("rb") as binary:
+                if binary.read(8) != b"\x00asm\x01\x00\x00\x00":
+                    raise ValueError(f"Invalid WebAssembly header: {filename}")
+
+
+def run(browser, assets):
+    validate(assets)
+    files = {"/vision-runtime.js": assets.parents[1] / "vision-runtime.js"}
+    for name in (*REQUIRED, "face_landmarker.task"):
+        files["/assets/vision/" + name] = assets / name
+    visited = set()
+    violations, results = [], []
+    completed = Event()
+    policy = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; "
+              "img-src 'self' data: blob:; worker-src 'none'; form-action 'none'; "
+              "base-uri 'none'; report-uri /violation")
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            if self.path == "/":
+                data, mime = PAGE, "text/html"
+            elif self.path == "/check.js":
+                data, mime = CHECK, "text/javascript"
+            elif self.path in files:
+                source = files[self.path]
+                data = source.read_bytes()
+                mime = ("text/javascript" if source.suffix in {".js", ".mjs"}
+                        else mimetypes.guess_type(source.name)[0] or "application/octet-stream")
+                visited.add(self.path)
+            else:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Security-Policy", policy)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self):
+            if self.path not in {"/violation", "/result"}:
+                self.send_error(404)
+                return
+            raw = self.rfile.read(min(16_384, int(self.headers.get("Content-Length", "0"))))
+            if self.path == "/violation":
+                violations.append(raw.decode("utf-8", "replace"))
+            else:
+                results.append(json.loads(raw))
+            self.send_response(204)
+            self.end_headers()
+            if self.path == "/result":
+                completed.set()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+            arguments = [browser, "--headless=new", "--no-first-run", "--disable-background-networking",
+                         "--disable-component-update", "--disable-extensions", "--enable-unsafe-swiftshader",
+                         "--user-data-dir=" + profile, f"http://127.0.0.1:{server.server_port}/"]
+            proc = subprocess.Popen(arguments, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                deadline = monotonic() + 60
+                while monotonic() < deadline and not completed.wait(0.25) and proc.poll() is None:
+                    pass
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                try:
+                    proc.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=4)
+                server.shutdown()
+    if not results:
+        raise RuntimeError(f"Chromium returned no inference result; requested files: {sorted(visited)}; CSP: {violations}")
+    result = results[0]
+    if result.get("faces") != 0 or result.get("error"):
+        raise RuntimeError(f"Expected zero faces in the blank image: {result}")
+    if violations or result.get("violations"):
+        raise RuntimeError(f"Browser content-security policy blocked a runtime request: {violations or result['violations']}")
+    required = {"/vision-runtime.js", "/assets/vision/face_landmarker.task", "/assets/vision/vision_bundle.mjs"}
+    if not required <= visited or not any(p.endswith(".wasm") for p in visited):
+        raise RuntimeError(f"Missing expected local SDK/model requests: {sorted(visited)}")
+    print(f"PASS MediaPipe {VERSION}: detected zero faces in a blank frame in {result['elapsed_ms']} ms. "
+          f"Loaded the model and WASM from loopback; external runtime requests: 0.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("browser", help="Path to installed Chrome/Chromium")
+    args = parser.parse_args()
+    try:
+        run(args.browser, DEFAULT_DEST)
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.exit(1, f"Vision smoke test failed: {exc}\n")

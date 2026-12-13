@@ -158,15 +158,13 @@ try {
   await click("Create account");
   await heading("Welcome back, Practice.").waitFor();
   await path("resumes");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "synthetic.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        "Software Engineer\nSkills: Python, SQL, Docker. Built a data pipeline in Python and tested SQL queries.",
-      ),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "synthetic.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Software Engineer\nSkills: Python, SQL, Docker. Built a data pipeline in Python and tested SQL queries.",
+    ),
+  });
   await click("Upload and extract");
   await page.getByText("synthetic.txt", { exact: true }).waitFor();
   for (const mode of ["auto", "hybrid"]) {
@@ -189,7 +187,19 @@ try {
       .fill(
         "For example, I would test a realistic dataset and compare observed outputs to the expected values.",
       );
-    await click("Submit answer");
+    if (mode === "auto") {
+      const endpoint = "**/api/sessions/*/answers";
+      await page.route(endpoint, (route) => route.abort("connectionfailed"), {
+        times: 1,
+      });
+      await click("Submit answer");
+      await page.getByRole("button", { name: "Retry sync" }).waitFor();
+      assert.equal(
+        await page.getByLabel("Your answer").getAttribute("readonly"),
+        "",
+      );
+      await click("Retry sync");
+    } else await click("Submit answer");
     if (mode === "hybrid") {
       await page.getByText("Question 2 of 2", { exact: true }).waitFor();
       await click("Skip question");
