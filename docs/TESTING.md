@@ -27,7 +27,7 @@ Set `UI_BROWSER` to a Chrome executable to use an existing installation. Set `UI
 
 ## Static portfolio coverage
 
-The Pages suite serves the assets under `/interviewos-ai/`, checks the device-only label and source link, and asserts that no account API requests were made during a complete custom session. On loopback transport it also checks the exact service-worker scope, disables the browser network and exercises the session after a full offline reload. The public build automatically uses device-only mode on GitHub Pages. Other static hosts can set `<meta name="interviewos-mode" content="device-only">` in their deployed copy of `index.html`.
+The Pages suite serves the assets under `/interviewos-ai/`, checks the device-only label and source link, and asserts that no account API requests were made during completed custom and resume-based sessions. It imports a synthetic TXT resume, parses pasted text and replaces the extracted list with one confirmed skill. The test checks that this skill appears in the next interview question. On loopback transport it also checks the exact service-worker scope, disables the browser network and exercises the session after a full offline reload. The public build automatically uses device-only mode on GitHub Pages. Other static hosts can set `<meta name="interviewos-mode" content="device-only">` in their deployed copy of `index.html`.
 
 ## Restricted test hosts
 

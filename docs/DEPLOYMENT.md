@@ -23,7 +23,7 @@ The default mapping listens on loopback and persists accounts in the named sessi
 
 ## Static portfolio on GitHub Pages
 
-Select the development branch's root as the Pages publishing source. The root page opens web/ and the browser handles practice and storage on the visitor's device. This deployment cannot execute Python or keep account sessions. Do not enter API keys into a static site. [GitHub Pages configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+Select GitHub Actions as the Pages publishing source. The portfolio workflow assembles the browser files, PDF.js and pinned vision model in one static deployment. Its root opens web/ and the browser handles practice, résumé import and local storage on the visitor's device. For an unbundled Python checkout, run `python scripts/install_resume_assets.py` to enable browser-local PDF parsing. Account-backed PDF parsing uses the Python dependencies. Keep all API keys on the account-backed server. [GitHub Pages configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
 
 ## Full application on an existing host
 
