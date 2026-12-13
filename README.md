@@ -10,6 +10,7 @@ A mock-interview workspace for practising a role, rehearsing your own questions,
 
 1. Open the device-only portfolio or run the full application below.
 2. Choose **Custom**, **Automatic** or **Hybrid**. For strict custom practice, enter the exact questions to ask. For automatic practice, confirm the role, skills and difficulty. The public demo reads PDF, DOCX and TXT files on the device. You can also paste text and edit the extracted skills before starting.
+   In **Interview languages**, select one language or choose **Multiple languages** to rotate generated questions in your chosen order. You can mix languages in an answer. For example, select Hindi and English for alternating questions, or select Hinglish for Hindi in Latin script. Custom questions keep the text you enter. For languages outside the built-in bank, the public demo can use a supported browser translation pack, or you can supply questions yourself.
 3. Check the devices you want to use. Typing works without camera or microphone permission.
 4. Submit answers as you go. Review the question-level report, download the PDF or export your transcript.
 
