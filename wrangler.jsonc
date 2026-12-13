@@ -1,5 +1,5 @@
 {
-  "name": "interviewos-ai-stage",
+  "name": "interviewos-ai",
   "main": "scripts/cloudflare-worker.mjs",
   "compatibility_date": "2026-06-01",
   "compatibility_flags": ["nodejs_compat"],
