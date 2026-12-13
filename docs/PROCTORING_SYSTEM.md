@@ -1,0 +1,47 @@
+# Practice monitoring and the five-warning rule
+
+Candidates choose the monitoring settings before the interview. With monitoring disabled, the room accepts typed answers and records no proctoring events. Monitored practice provides feedback on browser and camera events. Strict practice adds a five-warning limit; this setting applies to mock interviews.
+
+## Which events count?
+
+| Observation | Monitored practice | Strict practice |
+| --- | --- | --- |
+| The interview tab becomes hidden | Log an advisory event | Eligible for one warning |
+| The candidate exits a fullscreen session they previously entered | Log an advisory event | Eligible for one warning |
+| The window loses focus for one second while the tab stays visible | Advisory | Advisory |
+| Camera detection reports a sustained head turn, absent face or multiple faces | Advisory | Advisory |
+| A camera or microphone disconnects during the corresponding device operation | Device status or advisory | Device status or advisory |
+| The candidate declines device permission or skips calibration | Continue with text | Continue with text |
+
+Entering fullscreen is optional. The room observes changes after entry. Switching tabs can trigger several browser events. The client groups linked visibility and fullscreen changes within 1.5 seconds. The session engine applies an eight-second cooldown across countable events. Returning to a tab alone doesn't count.
+
+The room shows the warning count and identifies the event for warnings one through three. Warning four tells the candidate that the next countable event ends the interview. At warning five, the session moves to `terminated`, preserves previously submitted answers and rejects new submissions. The interface opens the report and releases active media resources on room exit. Unanswered questions are identifiable in the report. Monitoring has no weight in the answer-quality score.
+
+## What calibration measures
+
+1. On the device-check screen, enable the camera to see a local preview. If the optional model assets are installed, select **Calibrate head pose** and look forward in a comfortable position.
+2. Seven consecutive frames with one stable face establish the neutral pose. The calibration restarts its sample window when an axis moves more than seven degrees from the first sample. After ten seconds without a stable sample, the candidate can retry or proceed with the interview.
+3. During monitored practice, the detector looks for up to two faces. Smoothing reduces small changes between frames. An observation must persist for the duration below to produce one advisory. A new observation window is required before the same condition can generate another advisory.
+
+| Calibrated camera observation | Continuous duration |
+| --- | --- |
+| Relative yaw exceeds 30 degrees | 4 seconds |
+| Relative pitch or roll exceeds 25 degrees | 4 seconds |
+| No face detected | 5 seconds |
+| More than one face detected | 3 seconds |
+
+Thresholds can be adjusted through the device module's `thresholds` option. Gaps between samples longer than 800 milliseconds reset the observation window. All angles refer to estimated head orientation. The model has no neck sensor. Lighting, camera placement and glasses can change its output.
+
+## Accessibility and privacy
+
+Candidates who need another tab, a communication aid or frequent breaks can choose standard practice or disable monitoring during setup. Text answers work without a camera, microphone, fullscreen or calibration. An accessible device check includes a written status message for each requested operation. A camera advisory should give the candidate an opportunity to adjust their setup if they wish.
+
+Camera frames and model inference stay in the browser. The neutral pose and smoothed orientation remain in memory and are cleared on disposal. Session records contain an event identifier, type, time, duration when available, and whether the event counted. Cloud transcription has a separate audio-consent flow. The proctoring system doesn't record video, inspect other tabs, read clipboard contents or infer a person's intent.
+
+## Event integrity and limitations
+
+For account sessions, the API checks session ownership, session state and monitoring settings. The backend checks duplicate event IDs, applies the cooldown using server receipt time and updates the warning count and terminal state inside a transaction. Reusing the same event ID for a different event type is rejected. Device-only sessions use local IndexedDB transactions. Anyone who controls the device can alter local state.
+
+Browser events can be missing during network interruption, OS suspension or permission changes. An ordinary website cannot block tab switching or detect activity on another device. Reports describe observable practice conditions. A human reviewer would need independent context for any high-stakes use.
+
+The test suite covers head-angle math, sustained-event thresholds, observation gaps, duplicate warning events and five-warning termination. Chromium with synthetic camera and microphone inputs verified preview, recording and track cleanup. The checkout contains no installed model binary. Local detector inference, physical camera calibration and false-positive rates remain unverified. For asset installation and browser test commands, see [Camera and voice setup](DEVICES.md).
