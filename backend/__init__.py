@@ -1,1 +1,1 @@
-"""InterviewOS AI server package."""
+"""InterviewOS local server."""
