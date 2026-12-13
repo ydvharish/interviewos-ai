@@ -11,7 +11,14 @@ import {
 } from "./offline.js";
 import { downloadReport, downloadTranscript } from "./report.js";
 
-import {choices, hasBank, languageName, resolveLanguage, sessionLanguages, voiceLocale} from "./languages.js";
+import {
+  choices,
+  hasBank,
+  languageName,
+  resolveLanguage,
+  sessionLanguages,
+  voiceLocale,
+} from "./languages.js";
 
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const main = $("#main");
@@ -225,6 +232,8 @@ function nav(view) {
     .join("");
   const name =
     app.user?.name ||
+    app.user?.login ||
+    app.user?.username ||
     app.user?.email ||
     (deviceProfile() ? "Offline profile" : "Guest workspace");
   $("#identity").innerHTML =
@@ -342,7 +351,7 @@ async function login(register) {
         ? "Save interviews, resumes and reports to your account."
         : "Sign in to continue your practice.",
     ) +
-    `<section class="panel authbox"><h2>${register ? "Create account" : "Sign in"}</h2>${options.google ? anchor("Continue with Google", "/api/auth/google", "btn secondary") : ""}<form class="stack" id="authform">${register ? field("Your name", '<input required name="name" maxlength="80" autocomplete="name">') : ""}${field("Email", '<input type="email" required name="email" autocomplete="email">')}${field("Password", `<input type="password" required ${register ? 'minlength="10"' : ""} name="password" autocomplete="${register ? "new-password" : "current-password"}">${register ? "<small>Use at least 10 characters.</small>" : ""}`)}<div class="form-status" role="alert"></div><button class="btn">${register ? "Create account" : "Sign in"}</button></form><div class="forms-actions">${anchor(register ? "Already registered? Sign in" : "Create an account", register ? "#login" : "#register", "link")} ${anchor("Continue on this device", "#dashboard", "link")}</div></section>`;
+    `<section class="panel authbox"><h2>${register ? "Create account" : "Sign in"}</h2>${options.google ? anchor("Continue with Google", "/api/auth/google", "btn secondary") : ""}<form class="stack" id="authform">${register ? field("Your name", '<input required name="name" maxlength="80" autocomplete="name">') : ""}${!register ? field("Username or email", '<input type="text" name="login" autocomplete="username" required>') : options.registration_identifier === "username" ? field("Username", '<input name="username" type="text" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z](?:[A-Za-z0-9_]|-){2,31}" required><small>Use this username and password to sign in. Email recovery is unavailable.</small>') : field("Email", '<input type="email" required name="email" autocomplete="email">')}${field("Password", `<input type="password" required ${register ? 'minlength="10"' : ""} name="password" autocomplete="${register ? "new-password" : "current-password"}">${register ? "<small>Use at least 10 characters.</small>" : ""}`)}<div class="form-status" role="alert"></div><button class="btn">${register ? "Create account" : "Sign in"}</button></form><div class="forms-actions">${anchor(register ? "Already registered? Sign in" : "Create an account", register ? "#login" : "#register", "link")} ${anchor("Continue on this device", "#dashboard", "link")}</div></section>`;
   $("#authform").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
@@ -467,6 +476,8 @@ function modeFields(form) {
   $("#ratio-field").hidden = m !== "hybrid";
   $("#strict-custom-field").hidden = m !== "custom";
   $("#consent-cloud").hidden = form.elements.provider_mode.value !== "cloud";
+  form.elements.strict.disabled = !form.elements.proctoring.checked;
+  if (form.elements.strict.disabled) form.elements.strict.checked = false;
   const device = form.elements.provider_mode.value === "device";
   $("#local-resume").hidden = !device;
   const strictCustom = m === "custom" && form.elements.strict_custom.checked;
@@ -482,13 +493,17 @@ function bindLanguages(form, initial) {
   const rows = form.querySelector("#language-rows");
   const add = form.querySelector("#add-language");
   const help = form.querySelector("#language-help");
-  const label = code => choices.includes(code) ? code : "other";
+  const label = (code) => (choices.includes(code) ? code : "other");
   let selected = [...initial];
-  const options = [...choices.map(code => [code,languageName(code)]), ["other","Other language…"]];
-  mode.value = initial.length > 1 ? "multi" : initial[0] === "en" ? "english" : "single";
+  const options = [
+    ...choices.map((code) => [code, languageName(code)]),
+    ["other", "Other language…"],
+  ];
+  mode.value =
+    initial.length > 1 ? "multi" : initial[0] === "en" ? "english" : "single";
 
   function readRows() {
-    return [...rows.children].map(row => {
+    return [...rows.children].map((row) => {
       const code = row.querySelector("select").value;
       return code === "other" ? row.querySelector("input").value.trim() : code;
     });
@@ -496,38 +511,78 @@ function bindLanguages(form, initial) {
 
   function describe() {
     if (mode.value === "english") {
-      help.textContent = "Questions and voice input default to English. Enter custom questions in English to practise them in their original wording.";
+      help.textContent =
+        "Questions and voice input default to English. Enter custom questions in English to practise them in their original wording.";
       return;
     }
     let extra = false;
-    try { extra = readRows().some(code => !hasBank(resolveLanguage(code))); } catch { extra = true; }
-    help.textContent = (mode.value === "multi" ? "Generated questions rotate through your languages. You can answer in any of them or mix them. " : "") +
+    try {
+      extra = readRows().some((code) => !hasBank(resolveLanguage(code)));
+    } catch {
+      extra = true;
+    }
+    help.textContent =
+      (mode.value === "multi"
+        ? "Generated questions rotate through your languages. You can answer in any of them or mix them. "
+        : "") +
       "Custom questions keep their original wording." +
-      (extra ? " For other languages, use your own questions, a configured AI interviewer, or on-device translation when supported by your browser. A browser language pack may need a download." : "");
+      (extra
+        ? " For other languages, use your own questions, a configured AI interviewer, or on-device translation when supported by your browser. A browser language pack may need a download."
+        : "");
   }
 
   function render() {
     const multi = mode.value === "multi";
-    const active = mode.value === "english" ? [] : multi ? selected : selected.slice(0,1);
+    const active =
+      mode.value === "english" ? [] : multi ? selected : selected.slice(0, 1);
     rows.hidden = !active.length;
-    rows.innerHTML = active.map((code,i) => {
-      const select = '<select aria-label="Interview language ' + (i+1) + '">' + values(options,label(code)) + '</select>';
-      const custom = '<input aria-label="Language code ' + (i+1) + '" placeholder="Language code, e.g. fr-CA" maxlength="35" value="' + esc(label(code) === "other" ? code : "") + '"' + (label(code) === "other" ? " required" : " hidden disabled") + '>';
-      return '<div class="stack">' + field(multi ? "Language " + (i+1) : "Interview language",select) + custom +
-        (multi && active.length > 2 ? '<button type="button" class="ghost tiny" data-remove="' + i + '">Remove language ' + (i+1) + '</button>' : "") + '</div>';
-    }).join("");
+    rows.innerHTML = active
+      .map((code, i) => {
+        const select =
+          '<select aria-label="Interview language ' +
+          (i + 1) +
+          '">' +
+          values(options, label(code)) +
+          "</select>";
+        const custom =
+          '<input aria-label="Language code ' +
+          (i + 1) +
+          '" placeholder="Language code, e.g. fr-CA" maxlength="35" value="' +
+          esc(label(code) === "other" ? code : "") +
+          '"' +
+          (label(code) === "other" ? " required" : " hidden disabled") +
+          ">";
+        return (
+          '<div class="stack">' +
+          field(multi ? "Language " + (i + 1) : "Interview language", select) +
+          custom +
+          (multi && active.length > 2
+            ? '<button type="button" class="ghost tiny" data-remove="' +
+              i +
+              '">Remove language ' +
+              (i + 1) +
+              "</button>"
+            : "") +
+          "</div>"
+        );
+      })
+      .join("");
     add.hidden = !multi || active.length >= 25;
     describe();
   }
 
   mode.addEventListener("change", () => {
     const active = readRows();
-    if (active.length) selected = active.length === 1 ? [...active,...selected.slice(1)] : active;
-    if (mode.value === "single" && selected[0] === "en") selected = [selected.find(code => code !== "en") || "hi"];
-    if (mode.value === "multi" && selected.length === 1) selected.push(selected[0] === "hi" ? "en" : "hi");
+    if (active.length)
+      selected =
+        active.length === 1 ? [...active, ...selected.slice(1)] : active;
+    if (mode.value === "single" && selected[0] === "en")
+      selected = [selected.find((code) => code !== "en") || "hi"];
+    if (mode.value === "multi" && selected.length === 1)
+      selected.push(selected[0] === "hi" ? "en" : "hi");
     render();
   });
-  rows.addEventListener("change", event => {
+  rows.addEventListener("change", (event) => {
     if (event.target.tagName === "SELECT") {
       const input = event.target.closest(".stack").querySelector("input");
       input.hidden = input.disabled = event.target.value !== "other";
@@ -538,22 +593,23 @@ function bindLanguages(form, initial) {
   });
   add.addEventListener("click", () => {
     selected = readRows();
-    selected.push(choices.find(code => !selected.includes(code)) || "");
+    selected.push(choices.find((code) => !selected.includes(code)) || "");
     render();
     rows.lastElementChild.querySelector("select").focus();
   });
-  rows.addEventListener("click", event => {
+  rows.addEventListener("click", (event) => {
     const remove = event.target.closest("[data-remove]");
     if (!remove) return;
     selected = readRows();
-    selected.splice(Number(remove.dataset.remove),1);
+    selected.splice(Number(remove.dataset.remove), 1);
     render();
   });
   render();
   return () => {
     if (mode.value === "english") return ["en"];
     const result = readRows().map(resolveLanguage);
-    if (new Set(result).size !== result.length) throw Error("Choose a different language for each selection.");
+    if (new Set(result).size !== result.length)
+      throw Error("Choose a different language for each selection.");
     return result;
   };
 }
@@ -659,9 +715,35 @@ async function setup(mode, id) {
      "sequential",
    ),
  )}
+ ${field(
+   "Hands-free pause before submit",
+   select(
+     "voice_silence_ms",
+     [
+       [1500, "1.5 seconds"],
+       [2500, "2.5 seconds"],
+       [4000, "4 seconds"],
+       [6000, "6 seconds"],
+     ],
+     2500,
+   ),
+ )}
+ ${field(
+   "Hands-free answer time limit",
+   select(
+     "voice_answer_seconds",
+     [
+       [30, "30 seconds"],
+       [60, "60 seconds"],
+       [90, "90 seconds"],
+       [120, "120 seconds"],
+     ],
+     90,
+   ),
+ )}
  ${checked("Allow adaptive follow-up questions within the total limit", "followups", current.followups === true)}
- ${checked("Monitor browser events and optional camera advisories", "proctoring", current.proctoring === true)}
- ${checked("Strict practice · five countable warnings end the session", "strict", current.strict === true)}
+ ${checked("Monitor browser events and enabled camera checks", "proctoring", current.proctoring !== false)}
+ ${checked("Strict practice · five countable warnings end the session", "strict", current.strict !== false)}
  <div class="wide" id="consent-cloud">${checked("Send selected skills, job context and submitted answers to the configured cloud AI provider for question generation and feedback.", "cloud_consent", false)}${checked("Also allow the configured secondary provider if the primary service fails.", "secondary_consent", false)}</div>
  </div></div><div class="form-status" role="alert"></div><div class="form-footer"><button class="btn">Continue to device check ${icon("arrow")}</button></div></form>`;
   const form = $("#setupform");
@@ -729,6 +811,9 @@ async function setup(mode, id) {
         followups:
           data.has("followups") &&
           !(mode === "custom" && data.has("strict_custom")),
+        monitoring_version: 2,
+        voice_silence_ms: Number(v.voice_silence_ms),
+        voice_answer_seconds: Number(v.voice_answer_seconds),
         consent_camera: data.has("proctoring"),
         proctoring: data.has("proctoring"),
         strict: data.has("strict"),
@@ -744,6 +829,428 @@ async function setup(mode, id) {
     });
   };
 }
+const voiceRun = {
+  sid: null,
+  qid: null,
+  seq: 0,
+  active: false,
+  engine: "local",
+  readAloud: true,
+  recognizer: null,
+  cancelPlayback: null,
+  stage: "off",
+  deadline: 0,
+  message: "Choose a speech service, then start when you are ready.",
+};
+let ambientMonitor = null,
+  ambientGeneration = 0;
+const eventLabels = {
+  tab_hidden: "Interview tab hidden",
+  fullscreen_exit: "Exited fullscreen",
+  focus_lost: "Window lost focus",
+  focus_loss: "Window lost focus",
+  face_absent: "Face outside the camera view",
+  multiple_faces: "Multiple faces in view",
+  head_side: "Sustained sideways head turn",
+  head_down: "Sustained downward head position",
+  head_pose: "Sustained head movement",
+  head_turn: "Sustained head movement",
+  phone_detected: "Possible phone in camera view",
+  speech_during_quiet_interval:
+    "Possible speech during declared quiet interval",
+  background_audio: "Sustained background sound",
+  camera_disconnected: "Camera disconnected",
+  microphone_disconnected: "Microphone disconnected",
+  low_light: "Low camera lighting",
+  tracking_uncertain: "Tracking uncertain",
+};
+function monitoringPolicy(cfg) {
+  if (!cfg?.proctoring) return "Monitoring is off for this session.";
+  if (cfg.monitoring_version !== 2)
+    return cfg.strict
+      ? "Five countable browser warnings end this session. Camera observations are advisory."
+      : "Browser and camera observations are advisory in this session.";
+  return `Tab changes, fullscreen exits, loss of focus and sustained camera observations can produce warnings. Camera checks need an enabled camera and available models. Background sound is advisory. ${cfg.strict ? "Five countable warnings end this practice." : "Warnings are logged without ending practice."}`;
+}
+function showWarning(session, latest = session.events?.at(-1)) {
+  const panel = $("#warning-banner");
+  if (!panel) return;
+  const count = Number(session.warning_count) || 0,
+    strict = !!session.config?.strict;
+  panel.className = count >= 4 && strict ? "error" : "info";
+  panel.replaceChildren();
+  const label = document.createElement("strong");
+  label.textContent =
+    count >= 4 && strict
+      ? "Final warning · "
+      : strict
+        ? "Strict monitoring · "
+        : "Practice monitoring · ";
+  panel.append(
+    label,
+    document.createTextNode(
+      `${count}${strict ? " / 5" : ""} countable warning${count === 1 ? "" : "s"}.`,
+    ),
+  );
+  if (latest) {
+    const detail = document.createElement("div");
+    detail.textContent = `${(latest.counted ?? latest.countable) ? "Warning" : "Observation"}: ${eventLabels[latest.kind] || String(latest.kind || "Activity").replaceAll("_", " ")}. ${strict && count === 4 ? "One more countable warning ends this session." : ""}`;
+    panel.append(detail);
+  }
+}
+function refreshMonitorHealth(state) {
+  const target = $("#monitor-health");
+  if (!target) return;
+  const h = state || app.devices?.monitoringHealth?.() || {};
+  target.textContent = `Camera: ${h.camera || (app.devices?.stream ? "on" : "off")} · Face: ${h.face || "inactive"} · Phone: ${h.phone || "inactive"} · Background mic: ${ambientMonitor ? "enabled" : "off"}`;
+}
+function stopAmbient() {
+  ambientGeneration++;
+  const monitor = ambientMonitor;
+  ambientMonitor = null;
+  monitor?.stop();
+  refreshMonitorHealth();
+}
+async function toggleAmbient() {
+  if (ambientMonitor) {
+    stopAmbient();
+    updateVoiceControls();
+    deviceStatus("Background sound monitoring stopped.");
+    return;
+  }
+  if (
+    !app.live?.config?.proctoring ||
+    app.route !== "room" ||
+    app.live.status !== "active"
+  )
+    return;
+  const generation = ++ambientGeneration,
+    sid = app.live.id;
+  const { BackgroundAudioMonitor } = await import("./handsfree.js");
+  if (
+    generation !== ambientGeneration ||
+    app.live?.id !== sid ||
+    app.route !== "room"
+  )
+    return;
+  const monitor = new BackgroundAudioMonitor({
+    isSuppressed: () =>
+      !$("#quiet-interval")?.checked ||
+      app.route !== "room" ||
+      app.live?.id !== sid ||
+      app.live?.status !== "active" ||
+      app.submitPending ||
+      !!(
+        document.hidden ||
+        voiceRun.active ||
+        recording ||
+        audioFile ||
+        app.devices?.utterance ||
+        app.devices?.recorder ||
+        app.devices?.recognition ||
+        document.activeElement === $("#answer")
+      ),
+    onWarning: (eventId, details) => {
+      if (generation === ambientGeneration)
+        logEvent(
+          details?.kind === "speech_during_quiet_interval"
+            ? details.kind
+            : "background_audio",
+          eventId,
+          details,
+        );
+    },
+    onStatus: (message) => {
+      if (generation === ambientGeneration) deviceStatus(message);
+    },
+  });
+  ambientMonitor = monitor;
+  refreshMonitorHealth();
+  try {
+    await monitor.start({ classifySpeech: true });
+    if (generation !== ambientGeneration) {
+      monitor.stop();
+      return;
+    }
+    updateVoiceControls();
+  } catch (e) {
+    if (ambientMonitor === monitor) stopAmbient();
+    throw e;
+  }
+}
+function handsFreePanel() {
+  return `<section class="info stack" aria-labelledby="spoken-title"><h3 id="spoken-title">Hands-free interview</h3><p>Hear each question, then answer aloud. A pause or the answer time limit submits a finished transcript and advances to the next question. Stop at any time to edit the draft.</p>
+ ${field(
+   "Speech service",
+   `<select id="speech-engine">${values(
+     [
+       ["local", "On this device"],
+       ["browser", "Browser speech service"],
+     ],
+     voiceRun.engine,
+   )}</select>`,
+ )}
+ <p class="help" id="speech-disclosure"></p>
+ <label class="check"><input id="read-questions" type="checkbox" ${voiceRun.readAloud ? "checked" : ""}>Read each question aloud with a local voice</label>
+ <div class="controls">${btn("Start hands-free", "handsfree", "btn", "record")}</div><div id="speech-status" role="status" aria-live="polite"></div><small id="speech-clock"></small></section>`;
+}
+function updateVoiceControls() {
+  const active = voiceRun.active,
+    start = main.querySelector('[data-action="handsfree"]'),
+    engine = $("#speech-engine"),
+    read = $("#read-questions");
+  if (start) {
+    start.textContent = active ? "Stop hands-free" : "Start hands-free";
+    start.disabled = !!$("#answer")?.readOnly;
+  }
+  if (engine) {
+    engine.disabled = active;
+    engine.value = voiceRun.engine;
+  }
+  if (read) {
+    read.disabled = active;
+    read.checked = voiceRun.readAloud;
+  }
+  if ($("#speech-disclosure"))
+    $("#speech-disclosure").textContent =
+      voiceRun.engine === "local"
+        ? "Starting permits on-device microphone transcription. English may download a local speech model (about 40–50 MB) on first use."
+        : "Starting permits the browser vendor’s speech service to process microphone audio for each answer in this session.";
+  if (
+    $("#speech-status") &&
+    $("#speech-status").textContent !== voiceRun.message
+  )
+    $("#speech-status").textContent = voiceRun.message;
+  if ($("#speech-clock"))
+    $("#speech-clock").textContent =
+      active && voiceRun.stage === "listening" && voiceRun.deadline
+        ? `${Math.max(0, Math.ceil((voiceRun.deadline - Date.now()) / 1000))}s remaining for this answer`
+        : "";
+  const ambient = main.querySelector('[data-action="ambient"]');
+  if (ambient)
+    ambient.textContent = ambientMonitor
+      ? "Stop background sound check"
+      : "Enable background sound check";
+}
+function stopHandsFree(
+  message = "Hands-free is off. Your draft is available to edit.",
+) {
+  const v = voiceRun;
+  v.seq++;
+  v.active = false;
+  v.qid = null;
+  v.sid = null;
+  v.stage = "off";
+  v.deadline = 0;
+  v.message = message;
+  const cancel = v.cancelPlayback;
+  v.cancelPlayback = null;
+  cancel?.();
+  const recognizer = v.recognizer;
+  v.recognizer = null;
+  recognizer?.stop();
+  updateVoiceControls();
+}
+function readQuestionForVoice(text, lang) {
+  const voice = getDevices()
+    .localVoices()
+    .find(
+      (v) =>
+        v.lang?.toLowerCase().split("-")[0] ===
+        lang.toLowerCase().split("-")[0],
+    );
+  if (!voice)
+    throw new Error(
+      "No local reading voice is available for this language. Uncheck ‘Read each question aloud’ to read on screen, or enable a system voice.",
+    );
+  return new Promise((resolve, reject) => {
+    const synth = globalThis.speechSynthesis,
+      u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      voiceRun.cancelPlayback = null;
+      u.onend = u.onerror = null;
+      if (err) {
+        synth.cancel();
+        reject(err);
+      } else resolve();
+    };
+    const timer = setTimeout(
+      () =>
+        finish(
+          new Error(
+            "Question playback timed out. Check your speaker or read the question on screen.",
+          ),
+        ),
+      Math.min(120000, Math.max(20000, text.length * 160)),
+    );
+    voiceRun.cancelPlayback = () =>
+      finish(new Error("Question playback stopped."));
+    u.onend = () => finish();
+    u.onerror = () =>
+      finish(new Error("Question playback failed. You can read it on screen."));
+    synth.speak(u);
+  });
+}
+async function startSpokenTurn() {
+  const v = voiceRun,
+    s = app.live,
+    q = activeQuestion(s || {});
+  if (
+    !v.active ||
+    v.sid !== s?.id ||
+    !q ||
+    v.qid === q.id ||
+    s.status !== "active" ||
+    app.route !== "room"
+  )
+    return;
+  const editor = $("#answer");
+  if (!editor || editor.readOnly) {
+    stopHandsFree("Synchronize the current answer before starting hands-free.");
+    return;
+  }
+  const turn = ++v.seq;
+  v.qid = q.id;
+  v.stage = "preparing";
+  v.deadline = 0;
+  const current = () =>
+    v.active &&
+    turn === v.seq &&
+    app.live?.id === s.id &&
+    app.live?.current_question_id === q.id &&
+    app.live?.status === "active" &&
+    app.route === "room" &&
+    editor.isConnected &&
+    !document.hidden;
+  const lang = voiceLocale(
+      $("#voice-language")?.value ||
+        q.language ||
+        sessionLanguages(s.config)[0],
+    ),
+    silenceMs = Number(s.config.voice_silence_ms) || 2500,
+    limit = Number(s.config.voice_answer_seconds) || 90;
+  try {
+    if (v.readAloud) {
+      v.message =
+        "Interviewer is speaking. The microphone starts after the question.";
+      updateVoiceControls();
+      await readQuestionForVoice(q.text, lang);
+    }
+    if (!current()) return;
+    const { HandsFreeSpeech } = await import("./handsfree.js");
+    if (!current()) return;
+    const recognizer = new HandsFreeSpeech({
+      onText: (text) => {
+        if (current()) {
+          editor.value = text;
+          editor.dispatchEvent(new Event("input"));
+        }
+      },
+      onStatus: (message) => {
+        if (current()) {
+          v.message = message;
+          updateVoiceControls();
+        }
+      },
+      onStop: (reason) => {
+        if (current() && reason !== "submitted")
+          stopHandsFree(
+            reason === "empty"
+              ? "No finished answer was heard. Nothing was submitted. Start again or type."
+              : `Speech stopped (${reason}). Your draft was kept. Start again or type.`,
+          );
+      },
+      onSubmit: async (text) => {
+        if (!current() || !String(text || "").trim() || app.submitPending)
+          return;
+        v.stage = "submitting";
+        v.deadline = 0;
+        v.message = "Saving your spoken answer…";
+        updateVoiceControls();
+        editor.value = text;
+        editor.dispatchEvent(new Event("input"));
+        await sendAnswer(false);
+        if (current())
+          stopHandsFree(
+            "This question is still open. Review the draft or retry synchronization.",
+          );
+      },
+    });
+    v.recognizer = recognizer;
+    v.message = "Starting microphone…";
+    updateVoiceControls();
+    await recognizer.start({
+      initialText: editor.value,
+      language: lang,
+      localOnly: v.engine === "local",
+      allowLocalModel: v.engine === "local",
+      silenceMs,
+      maxAnswerMs: limit * 1000,
+    });
+    if (!current()) {
+      recognizer.stop();
+      return;
+    }
+    if (v.stage !== "submitting") {
+      v.stage = "listening";
+      v.deadline = Date.now() + limit * 1000;
+      v.message = `Listening. A ${silenceMs / 1000}s pause after speech submits your answer.`;
+      updateVoiceControls();
+    }
+  } catch (e) {
+    if (
+      turn === v.seq ||
+      (!v.active &&
+        editor.isConnected &&
+        app.route === "room" &&
+        app.live?.id === s.id)
+    ) {
+      stopHandsFree(e.message || "Speech stopped. Your draft is available.");
+    }
+  }
+}
+async function toggleHandsFree() {
+  if (voiceRun.active) {
+    stopHandsFree();
+    return;
+  }
+  const s = app.live,
+    d = getDevices();
+  if (
+    s?.status !== "active" ||
+    app.submitPending ||
+    !$("#answer") ||
+    $("#answer").readOnly
+  )
+    return;
+  if (d.recognition || d.recorder || recording || audioFile)
+    throw new Error(
+      "Stop dictation and send or discard any recording before starting hands-free.",
+    );
+  const engine = $("#speech-engine").value;
+  if (
+    engine === "browser" &&
+    !confirm(
+      "Allow your browser's speech service to process microphone audio for this interview? Transcripts submit automatically after the configured pause or time limit.",
+    )
+  )
+    return;
+  d.stopSpeaking();
+  voiceRun.engine = engine;
+  voiceRun.readAloud = $("#read-questions").checked;
+  voiceRun.active = true;
+  voiceRun.sid = s.id;
+  voiceRun.qid = null;
+  voiceRun.message = "Preparing the question…";
+  updateVoiceControls();
+  await startSpokenTurn();
+}
 function deviceStatus(msg) {
   const n = $("#device-status");
   if (n) n.textContent = msg;
@@ -752,6 +1259,7 @@ function getDevices() {
   if (!app.devices)
     app.devices = new InterviewDevices({
       onStatus: deviceStatus,
+      onHealth: refreshMonitorHealth,
       onTranscript: (text) => {
         const a = $("#answer");
         if (a) {
@@ -765,6 +1273,8 @@ function getDevices() {
   return app.devices;
 }
 function resetDevices() {
+  stopHandsFree();
+  stopAmbient();
   try {
     app.devices?.dispose();
   } catch {}
@@ -784,8 +1294,8 @@ function deviceView() {
       "Device check",
       "Camera, microphone and speech are optional. You can complete the interview by typing.",
     ) +
-    `<div class="split"><section class="panel stack"><h2>Check your setup</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera", "camera", "btn secondary", "camera")}${btn("Calibrate head pose", "calibrate", "btn secondary")}${btn("Check microphone", "testmic", "btn secondary", "record")}${btn("Test speaker", "speaker", "btn secondary", "volume")}</div><p id="device-status" role="status" class="info">No camera or microphone access requested.</p><div class="availability"><strong>Network</strong> · ${navigator.onLine ? "Online" : "Offline"} &nbsp; <strong>Fullscreen</strong> · ${document.fullscreenEnabled ? "Available" : "Unavailable"}</div></section>
- <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes<br>Interview languages: ${esc(sessionLanguages(config).map(languageName).join(", "))}</p><p class="muted">${config.proctoring ? "Browser visibility changes and fullscreen exits are logged. Camera signals stay advisory." : "Monitoring is off. You can practise without the camera."} ${config.strict ? "Five countable browser warnings end this practice and preserve submitted answers." : ""}</p><p class="help">Camera frames stay in this browser. Microphone checks only measure local audio level. Typing is always available.</p><div id="start-status" role="alert"></div>${btn("Begin interview", "begin", "btn", "play")}${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
+    `<div class="split"><section class="panel stack"><h2>Check your setup</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera", "camera", "btn secondary", "camera")}${btn("Calibrate head pose", "calibrate", "btn secondary")}${btn("Check microphone", "testmic", "btn secondary", "record")}${btn("Test speaker", "speaker", "btn secondary", "volume")}</div><p id="device-status" role="status" class="info">No camera or microphone access requested.</p><small id="monitor-health">Camera: off · Face: inactive · Phone: inactive · Background mic: off</small><div class="availability"><strong>Network</strong> · ${navigator.onLine ? "Online" : "Offline"} &nbsp; <strong>Fullscreen</strong> · ${document.fullscreenEnabled ? "Available" : "Unavailable"}</div></section>
+ <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes<br>Interview languages: ${esc(sessionLanguages(config).map(languageName).join(", "))}</p><p class="muted">${esc(monitoringPolicy(config))}</p><p class="help">Camera frames stay in this browser. Microphone checks only measure local audio level. Typing is always available.</p><div id="start-status" role="alert"></div>${btn("Begin interview", "begin", "btn", "play")}${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
 }
 async function begin(button) {
   if (button.disabled) return;
@@ -795,7 +1305,13 @@ async function begin(button) {
     const cfg = { ...app.config };
     app.local = cfg.provider_mode === "device" || !app.user;
     if (app.local) cfg.provider_mode = "offline";
-    if (app.local && cfg.mode !== "custom" && cfg.languages?.some(code => !hasBank(code))) status.textContent = "Preparing on-device translation. Your browser may download a language pack.";
+    if (
+      app.local &&
+      cfg.mode !== "custom" &&
+      cfg.languages?.some((code) => !hasBank(code))
+    )
+      status.textContent =
+        "Preparing on-device translation. Your browser may download a language pack.";
     const s = app.local
       ? await localAPI().create(cfg)
       : await api("/sessions", "POST", cfg);
@@ -956,29 +1472,46 @@ async function room(id, local, view) {
       titleOf(session),
       `${cfg.role || "Practice"} · ${cfg.difficulty || ""} · ${local ? "Device only" : cfg.provider || cfg.provider_mode || "Account"}`,
     ) +
-    `<div class="split"><div class="panel stack"><div class="roommeta">${badge(paused ? "Paused" : "In session")}<span class="time" id="clock" aria-label="Time remaining"></span></div>
+    `${cfg.proctoring ? '<div class="info" id="warning-banner" role="status" aria-live="polite"></div>' : ""}<div class="split"><div class="panel stack"><div class="roommeta">${badge(paused ? "Paused" : "In session")}<span class="time" id="clock" aria-label="Time remaining"></span></div>
  <div><div class="statline"><strong>Question ${ix + 1} of ${total}</strong><small>${esc(languages.length > 1 ? languageName(questionLanguage) + " · " : "")}${esc(q?.skill || "Practice")}</small></div><progress class="progress" max="${Math.max(total, 1)}" value="${Math.max(ix, 0)}"></progress></div>
  <div><h2 class="question" dir="auto" lang="${esc(questionLanguage)}">${paused ? "Session paused" : esc(q?.text || "Loading the next question…")}</h2>${paused ? "" : btn("Read question aloud", "repeat", "ghost tiny", "volume")}</div>
  ${
    paused
      ? `<div class="info">Your submitted answers are saved.</div>${btn("Resume interview", "resume", "btn", "play")}`
-     : `<div>${field("Your answer", `<textarea class="textbox" dir="auto" id="answer" rows="7" maxlength="12000" placeholder="Explain your reasoning, then give a concrete example."></textarea>`, true)}<small id="draft-status" role="status">Draft on this device</small></div>
+     : `${handsFreePanel()}<div>${field("Your answer", `<textarea class="textbox" dir="auto" id="answer" rows="7" maxlength="12000" placeholder="Explain your reasoning, then give a concrete example."></textarea>`, true)}<small id="draft-status" role="status">Draft on this device</small></div>
  <p class="help">Answer in ${esc(languages.map(languageName).join(" / "))}.</p>
- ${languages.length > 1 ? field("Dictation language", `<select id="voice-language">${values(languages.map(code=>[code,languageName(code)]),questionLanguage)}</select>`) : ""}
+ ${
+   languages.length > 1
+     ? field(
+         "Dictation language",
+         `<select id="voice-language">${values(
+           languages.map((code) => [code, languageName(code)]),
+           questionLanguage,
+         )}</select>`,
+       )
+     : ""
+ }
  <div class="controls">${btn("Dictate locally", "voice", "btn secondary tiny", "record")}${btn("Browser dictation", "remote-voice", "ghost tiny")}${!local && ["groq", "ollama"].includes(cfg.provider) ? btn("Record for transcription", "record", "btn secondary tiny", "record") : ""}</div><div id="audio-review" class="help" role="status"></div>
  <div class="actions">${btn("Submit answer", "submit", "btn", "arrow")}${btn("Skip question", "skip", "ghost")}${btn("Pause", "pause", "ghost")}</div>`
  }
  <div id="room-status" role="status"></div></div>
- <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn(app.camera ? "Turn camera off" : "Enable camera", "camera", "btn secondary tiny", "camera")}${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera active on this device" : "Camera optional · video stays local"}</small><div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${cfg.proctoring ? (cfg.strict ? "Five countable browser events end strict practice. Camera observations are advisory." : "Monitoring is enabled. Camera observations are advisory.") : "Session monitoring is off."}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
+ <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn(app.camera ? "Turn camera off" : "Enable camera", "camera", "btn secondary tiny", "camera")}${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera active on this device" : "Camera optional · video stays local"}</small><small id="monitor-health"></small>${cfg.proctoring && !paused ? `<p class="help">Optional background check uses local microphone levels and may identify speech-like sound during a declared quiet interval. It does not identify a speaker. No audio is stored or uploaded.</p>${btn("Enable background sound check", "ambient", "btn secondary tiny", "record")}<label class="check"><input type="checkbox" id="quiet-interval">I am not answering; check this quiet interval</label>` : ""}<div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${esc(monitoringPolicy(cfg))}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
   const d = getDevices();
   try {
-    if (paused || !cfg.proctoring) d.stopMonitoring();
-    else if (!d.monitoring) d.startMonitoring({ strict: !!cfg.strict });
     if (d.stream) {
       d.video = $("#preview");
       d.video.srcObject = d.stream;
       void d.video.play().catch(() => {});
     }
+    if (paused || !cfg.proctoring) d.stopMonitoring();
+    else if (!d.monitoring)
+      d.startMonitoring({
+        strict: !!cfg.strict,
+        autoCalibrate: cfg.monitoring_version === 2,
+        phoneDetection: cfg.monitoring_version === 2,
+      });
+    refreshMonitorHealth();
+    showWarning(session);
   } catch (e) {
     deviceStatus(e.message);
   }
@@ -988,7 +1521,9 @@ async function room(id, local, view) {
     Object.assign(answer.dataset, { owner, sid: id, qid: q.id });
     if (restored)
       $("#draft-status").textContent = "Draft restored from this device";
-    answer.addEventListener("input", () => {
+    answer.addEventListener("input", (e) => {
+      if (e.isTrusted && voiceRun.active)
+        stopHandsFree("Hands-free stopped while you edit.");
       const text = answer.value;
       checkpointDraft(owner, id, q.id, text);
       $("#draft-status").textContent = "Saving draft…";
@@ -1010,7 +1545,19 @@ async function room(id, local, view) {
     });
   }
   if (answer && queued) showQueuedAnswer(queued.payload);
+  if ($("#speech-engine"))
+    $("#speech-engine").onchange = (e) => {
+      voiceRun.engine = e.target.value;
+      updateVoiceControls();
+    };
+  if ($("#read-questions"))
+    $("#read-questions").onchange = (e) => {
+      voiceRun.readAloud = e.target.checked;
+    };
+  updateVoiceControls();
+  if (voiceRun.active && !paused && !queued) void startSpokenTurn();
   const clock = () => {
+    if (voiceRun.active) updateVoiceControls();
     const el = $("#clock");
     if (!el) return;
     const delta = Math.ceil(Number(session.deadline) - Date.now() / 1000);
@@ -1024,6 +1571,8 @@ async function room(id, local, view) {
       : `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
     if (delta <= 0 && !paused && !expiredCheck) {
       expiredCheck = true;
+      if (voiceRun.active)
+        stopHandsFree("The session time limit has been reached.");
       void getSession(id, local)
         .then((s) => {
           if (isFinal(s) && app.live?.id === id)
@@ -1044,6 +1593,10 @@ async function room(id, local, view) {
   app.timer = setInterval(clock, 1000);
 }
 function showQueuedAnswer(payload) {
+  if (voiceRun.active)
+    stopHandsFree(
+      "Spoken answer saved locally. Retry synchronization before continuing.",
+    );
   const input = $("#answer");
   if (!input) return;
   input.value = payload.text;
@@ -1093,18 +1646,30 @@ function logEvent(kind, eventId, details = {}) {
               payload,
             );
         if (app.live?.id !== s.id || app.route !== "room") return;
-        app.live = next;
+        const previousWarningCount = app.live.warning_count;
+        // A monitoring response can arrive after an answer advanced the question.
+        if (next.status === "terminated" || isFinal(next)) app.live = next;
+        else {
+          app.live.warning_count = next.warning_count;
+          app.live.events = next.events;
+        }
+        showWarning(
+          next,
+          next.events?.find((ev) => ev.event_id === payload.event_id),
+        );
         if ($("#warn-count"))
           $("#warn-count").textContent =
             `${next.warning_count}${next.config?.strict ? " / 5" : ""}`;
         if (isFinal(next)) {
+          stopHandsFree();
+          stopAmbient();
           notify("Strict practice ended. Your submitted answers are saved.");
           go(
             `report/${local ? "device" : "account"}/${encodeURIComponent(s.id)}`,
           );
-        } else if (next.warning_count > s.warning_count)
+        } else if (next.warning_count > previousWarningCount)
           notify(
-            next.warning_count === 4
+            next.config?.strict && next.warning_count === 4
               ? "Final warning. One more countable event ends this practice."
               : `Practice warning ${next.warning_count} of 5 · ${kind.replaceAll("_", " ")}`,
           );
@@ -1207,6 +1772,8 @@ async function changeState(action) {
     !confirm("End this interview and generate a report from submitted answers?")
   )
     return;
+  stopHandsFree();
+  stopAmbient();
   await stashDraft();
   if (!app.local) {
     const synced = await syncOutbox();
@@ -1232,7 +1799,12 @@ async function audioAction(action, button) {
   const d = getDevices();
   switch (action) {
     case "repeat":
-      await d.speak(activeQuestion(app.live)?.text || "", {lang:voiceLocale(activeQuestion(app.live)?.language || sessionLanguages(app.live?.config)[0])});
+      await d.speak(activeQuestion(app.live)?.text || "", {
+        lang: voiceLocale(
+          activeQuestion(app.live)?.language ||
+            sessionLanguages(app.live?.config)[0],
+        ),
+      });
       break;
     case "remote-voice":
     case "voice":
@@ -1250,7 +1822,13 @@ async function audioAction(action, button) {
           )
         )
           return;
-        await d.startVoice({ allowRemote, lang:voiceLocale($("#voice-language")?.value || sessionLanguages(app.live?.config)[0]) });
+        await d.startVoice({
+          allowRemote,
+          lang: voiceLocale(
+            $("#voice-language")?.value ||
+              sessionLanguages(app.live?.config)[0],
+          ),
+        });
         app.voice = true;
         button.textContent = "Stop dictation";
       }
@@ -1485,7 +2063,7 @@ function privacy(which) {
         policy ? "Preferences" : "Interview studio",
         policy ? "Privacy and consent" : "How it works",
       ) +
-      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Optional devices</h3><p>Camera previews and optional face tracking run in your browser. Enable the camera, then calibrate your neutral head pose if you want advisory observations. Strict practice counts browser-policy events and ends at five warnings. Camera preview is optional. No camera frames or audio are uploaded.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, saved resume profiles and configurable AI providers.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
+      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Optional devices</h3><p>Camera previews and optional face tracking run in your browser. Enable the camera, then calibrate your neutral head pose if you want advisory observations. Strict practice ends at five countable warnings. Enabled browser and camera checks can produce warnings. Acoustic observations remain advisory. Camera preview is optional. Camera frames and ambient sound stay on your device. Browser speech service, when explicitly selected, may send microphone audio to the browser vendor.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, saved resume profiles and configurable AI providers.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
     return;
   }
   if (which === "guide" || which === "features") {
@@ -1503,7 +2081,7 @@ function privacy(which) {
       "Privacy and consent",
       "Control how your practice data is stored and processed.",
     ) +
-    `<section class="panel privacy"><h2>Your practice data</h2><h3>Device-only practice</h3><p>Guest sessions and drafts are stored in this browser. Device-only practice uses a built-in question bank and self-review. Clearing browser data removes them.</p><h3>Account practice</h3><p>Submitted answers, confirmed resume profiles, reports and consent choices are stored on the application server under your account. Draft answers use browser storage and expire after seven days. Pending submissions remain available for recovery.</p><h3>AI and audio</h3><p>Cloud mode requires consent during setup. Read the configured provider details before sending personal or employer information. Audio recording has a separate review and send step. Local dictation depends on browser support.</p><h3>Camera and warnings</h3><p>Webcam frames and face landmarks stay on your device. Monitoring records event categories and timestamps. In strict practice, five countable browser warnings end the session. Head movement and camera observations are advisory. Browser monitoring cannot establish cheating.</p><h3>Manage your data</h3><p>Use Settings to export your account or local data and remove it. On shared computers, sign out when finished.</p><div class="forms-actions">${anchor("Open settings", "#settings", "btn secondary")}</div></section>`;
+    `<section class="panel privacy"><h2>Your practice data</h2><h3>Device-only practice</h3><p>Guest sessions and drafts are stored in this browser. Device-only practice uses a built-in question bank and self-review. Clearing browser data removes them.</p><h3>Account practice</h3><p>Submitted answers, confirmed resume profiles, reports and consent choices are stored on the application server under your account. Draft answers use browser storage and expire after seven days. Pending submissions remain available for recovery.</p><h3>AI and audio</h3><p>Cloud mode requires consent during setup. Read the configured provider details before sending personal or employer information. Audio recording has a separate review and send step. Local dictation depends on browser support.</p><h3>Camera and warnings</h3><p>Webcam frames and face landmarks stay on your device. Monitoring records event categories and timestamps. In strict practice, five countable browser warnings end the session. In new monitored sessions, sustained camera observations can produce practice warnings. Sound observations remain advisory. Browser monitoring cannot establish cheating.</p><h3>Manage your data</h3><p>Use Settings to export your account or local data and remove it. On shared computers, sign out when finished. Hands-free browser speech may send microphone audio to the browser vendor when you explicitly enable that service.</p><div class="forms-actions">${anchor("Open settings", "#settings", "btn secondary")}</div></section>`;
 }
 function saveFile(data, filename) {
   const url = URL.createObjectURL(
@@ -1542,7 +2120,7 @@ async function settings(view) {
       "Settings",
       "Manage your profile, provider usage and saved data.",
     ) +
-    `<section class="panel stack"><h2>Account</h2>${user ? `<form class="stack" id="profile">${field("Display name", `<input name="name" value="${esc(user.name)}" maxlength="100" required>`)}<small>Signed in as ${esc(user.email)}.</small><div class="form-status" role="alert"></div><div class="actions"><button class="btn secondary">Save profile</button>${btn("Sign out", "logout", "ghost")}</div></form><details><summary>Change local password</summary><form id="passwordform" class="stack">${field("Current password", '<input type="password" name="current_password" autocomplete="current-password" required>')}${field("New password", '<input type="password" name="new_password" minlength="10" maxlength="256" autocomplete="new-password" required>')}<div class="form-status" role="alert"></div><div><button class="btn secondary">Change password</button></div></form></details>` : `<p class="muted">Guest sessions stay on this device.</p><div>${anchor("Sign in", "#login", "btn secondary")}</div>`}</section>
+    `<section class="panel stack"><h2>Account</h2>${user ? `<form class="stack" id="profile">${field("Display name", `<input name="name" value="${esc(user.name)}" maxlength="100" required>`)}<small>Signed in as ${esc(user.login || user.username || user.email)}.</small><div class="form-status" role="alert"></div><div class="actions"><button class="btn secondary">Save profile</button>${btn("Sign out", "logout", "ghost")}</div></form><details><summary>Change local password</summary><form id="passwordform" class="stack">${field("Current password", '<input type="password" name="current_password" autocomplete="current-password" required>')}${field("New password", '<input type="password" name="new_password" minlength="10" maxlength="256" autocomplete="new-password" required>')}<div class="form-status" role="alert"></div><div><button class="btn secondary">Change password</button></div></form></details>` : `<p class="muted">Guest sessions stay on this device.</p><div>${anchor("Sign in", "#login", "btn secondary")}</div>`}</section>
  ${
    user
      ? `<section class="panel"><h2>Provider usage</h2>${
@@ -1593,11 +2171,15 @@ async function route(keepDevices = false) {
     view = ++app.view,
     old = app.route;
   if (old === "room" && page !== "room") {
+    stopHandsFree();
+    stopAmbient();
     await stashDraft().catch(() => {});
     stopRoom();
   } else if (old === "devices" && page !== "room" && page !== "devices")
     resetDevices();
   if (old === "room" && page === "room" && keepDevices !== true) {
+    stopHandsFree();
+    stopAmbient();
     await stashDraft().catch(() => {});
     app.devices?.stopMonitoring();
   }
@@ -1705,10 +2287,17 @@ main.addEventListener("click", async (e) => {
         "discard-audio",
       ].includes(action)
     ) {
+      if (voiceRun.active) stopHandsFree("Switched to manual controls.");
       await audioAction(action, b);
       return;
     }
     switch (action) {
+      case "handsfree":
+        await toggleHandsFree();
+        break;
+      case "ambient":
+        await toggleAmbient();
+        break;
       case "begin":
         await begin(b);
         break;
@@ -1728,6 +2317,7 @@ main.addEventListener("click", async (e) => {
       }
       case "submit":
       case "skip":
+        if (voiceRun.active) stopHandsFree("Switched to manual submission.");
         await sendAnswer(action === "skip");
         break;
       case "pause":
@@ -1823,6 +2413,12 @@ $("#menu").onclick = () => {
   $("#menu").setAttribute("aria-expanded", String(open));
 };
 window.addEventListener("hashchange", () => void route());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && voiceRun.active)
+    stopHandsFree(
+      "Hands-free stopped because the page is hidden. Your draft has been kept.",
+    );
+});
 window.addEventListener("pagehide", () => {
   void stashDraft().catch(() => {});
   resetDevices();
