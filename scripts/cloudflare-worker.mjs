@@ -172,7 +172,8 @@ export default {async fetch(request,env) {
     let response;
     if(url.pathname.startsWith('/assets/')) {
       if(!/^\/assets\/(?:speech|vision|resume|vad)\/[a-zA-Z0-9_.\/-]+$/.test(url.pathname)) return new Response(null,{status:404});
-      response=await fetch(assetRoot+url.pathname,{method:request.method,redirect:'error'});
+      response=await fetch(assetRoot+url.pathname,{method:request.method,redirect:'manual'});
+      if(response.status>=300 && response.status<400) return new Response('Model source redirected.',{status:502});
     } else response=await env.ASSETS.fetch(request);
     if(response.headers.get('Content-Type')?.includes('text/html') && response.ok) {
       response=new HTMLRewriter().on('head',{element(el){el.append('<meta name="interviewos-mode" content="cloudflare-stage">',{html:true});}}).transform(response);
