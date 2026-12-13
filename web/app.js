@@ -950,7 +950,7 @@ async function room(id, local, view) {
       `${cfg.role || "Practice"} · ${cfg.difficulty || ""} · ${local ? "Device only" : cfg.provider || cfg.provider_mode || "Account"}`,
     ) +
     `<div class="split"><div class="panel stack"><div class="roommeta">${badge(paused ? "Paused" : "In session")}<span class="time" id="clock" aria-label="Time remaining"></span></div>
- <div><div class="statline"><strong>Question ${ix + 1} of ${total}</strong><small>${esc(q?.skill || "Practice")}</small></div><progress class="progress" max="${Math.max(total, 1)}" value="${Math.max(ix, 0)}"></progress></div>
+ <div><div class="statline"><strong>Question ${ix + 1} of ${total}</strong><small>${esc(languages.length > 1 ? languageName(questionLanguage) + " · " : "")}${esc(q?.skill || "Practice")}</small></div><progress class="progress" max="${Math.max(total, 1)}" value="${Math.max(ix, 0)}"></progress></div>
  <div><h2 class="question" dir="auto" lang="${esc(questionLanguage)}">${paused ? "Session paused" : esc(q?.text || "Loading the next question…")}</h2>${paused ? "" : btn("Read question aloud", "repeat", "ghost tiny", "volume")}</div>
  ${
    paused

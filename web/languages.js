@@ -51,11 +51,17 @@ export function localizedQuestions(config, english, count, translateMissing = fa
   if (langs.every(code => packCode(code) === "en")) return english.map((q,i)=>({...q,language:langs[i % langs.length]}));
   const skills = config.skills.length ? config.skills : [config.role || "Software engineering"];
   const visits = new Map();
+  const sourceIndices = new Map();
   return Array.from({length:count}, (_,i) => {
     const language = langs[i % langs.length], base = packCode(language);
-    if (base === "en" && english[i % english.length]) return {...english[i % english.length],language};
     const pack = packs[base];
-    if (!pack && translateMissing && english.length) return {...english[i % english.length], language, needsTranslation:true};
+    if (base === "en" || (!pack && translateMissing)) {
+      const next = sourceIndices.get(language) || 0;
+      const source = english[next];
+      if (!source) throw Error("Add another skill or reduce the question count for " + languageName(language) + ".");
+      sourceIndices.set(language,next+1);
+      return base === "en" ? {...source, language} : {...source, language, needsTranslation:true};
+    }
     if (!pack) throw Error(languageName(language) + " needs custom questions or a configured AI interviewer for generated questions.");
     const skill = skills[i % skills.length];
     const key = JSON.stringify([language,skill]);

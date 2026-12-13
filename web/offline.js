@@ -116,7 +116,13 @@ export function prepareSession(input = {}, stamp = now(), translateMissing = fal
       if (Math.round((i+1)*required/count) > c) selected.push(chosen[c++]);
       else selected.push(auto[a++]);
     }
-  } else if (mode === "hybrid" && ["random","randomized","shuffle"].includes(input.ordering)) selected = randomize(selected);
+  } else if (mode === "hybrid" && ["random","randomized","shuffle"].includes(input.ordering)) {
+    selected = randomize(selected);
+    if (languages.length > 1) {
+      let index = 0;
+      selected = selected.map(q => q.language ? auto[index++] : q);
+    }
+  }
   const questions = selected.map((q,i) => ({...q,language:q.language || languages[i % languages.length],id:"q"+(i+1),answer:null,skipped:false}));
   return {id:"local-"+unique(),status:"active",config,questions,current_question_id:questions[0].id,
     warning_count:0,events:[],created_at:stamp,updated_at:stamp,deadline:stamp+config.duration_minutes*60,

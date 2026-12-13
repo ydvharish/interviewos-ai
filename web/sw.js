@@ -1,5 +1,5 @@
 // Release note: change RELEASE whenever a shell asset changes.
-const RELEASE = "2026-12-13.6";
+const RELEASE = "2026-12-13.7";
 const BASE = self.registration.scope;
 const PREFIX = "interviewos-shell:" + new URL(BASE).pathname + ":";
 const CACHE = PREFIX + RELEASE;
