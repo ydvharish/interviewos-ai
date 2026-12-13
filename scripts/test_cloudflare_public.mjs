@@ -1,13 +1,24 @@
 import {strict as assert} from "node:assert";
 import {randomUUID} from "node:crypto";
 import {chromium} from "playwright";
+import {mkdtemp, writeFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 
 const origin = "https://interviewos-ai.hari241454.workers.dev";
 const username = "release-" + randomUUID().slice(0, 12);
 const password = randomUUID() + randomUUID();
+const fixture = await fetch("https://raw.githubusercontent.com/alphacep/vosk-api/v0.3.45/python/example/test.wav");
+assert.ok(fixture.ok);
+const wav = Buffer.from(await fixture.arrayBuffer());
+assert.equal(wav.toString("ascii",0,4),"RIFF");
+assert.ok(wav.length < 500000);
+const temp = await mkdtemp(join(tmpdir(),"interviewos-speech-"));
+const audioFile = join(temp,"sample.wav");
+await writeFile(audioFile,wav);
 const browser = await chromium.launch({
   executablePath: process.env.UI_BROWSER,
-  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream","--autoplay-policy=no-user-gesture-required","--use-file-for-fake-audio-capture="+audioFile],
 });
 const context = await browser.newContext();
 const page = await context.newPage();
@@ -30,6 +41,29 @@ try {
     assert.equal(res.status(),200,asset);
     assert.doesNotMatch(res.headers()["content-type"] || "", /text\/html/i,asset);
   }
+  await go("dashboard");
+  await heading("Practice dashboard").waitFor();
+  await page.evaluate(async () => {
+    const {createCameraTracker} = await import("/vision-runtime.js");
+    const detector = await createCameraTracker(true);
+    try {
+      if (!detector.phoneReady) throw Error("Public phone model did not load.");
+    } finally { detector.close(); }
+  });
+  console.log("Public face and phone models initialized.");
+  await page.evaluate(async () => {
+    const {startEnglishSpeech} = await import("/local-speech.js");
+    let resolvePhrase,rejectPhrase;
+    const words=[];
+    const phrase=new Promise((resolve,reject)=>{resolvePhrase=resolve;rejectPhrase=reject;});
+    const handle=await startEnglishSpeech({onError:rejectPhrase,onText:(text,final)=>{
+      if(final) words.push(text);
+      if(words.join(" ").includes("one zero zero zero one")) resolvePhrase();
+    }});
+    const timeout=setTimeout(()=>rejectPhrase(Error("English spoken fixture timed out.")),35000);
+    try {await phrase;await handle.finish();} finally {clearTimeout(timeout);handle.stop();}
+  });
+  console.log("Public English recognizer transcribed the Vosk spoken-number fixture.");
   await go("register");
   await page.getByLabel("Your name").fill("Release Check");
   await page.locator("[name=username]").fill(username);
@@ -91,6 +125,7 @@ try {
     }
   } finally {
     await browser.close();
+    await rm(temp,{recursive:true,force:true});
   }
 }
 
