@@ -136,6 +136,20 @@ try {
     await page.getByLabel("Your answer").inputValue(),
     "A transaction commits its changes together.",
   );
+  // Reload in the very same browser task as input, before a debounced write can run.
+  const revised =
+    "All writes commit atomically.\nFor example, both sides of a transfer commit together.";
+  for (const content of ["", revised]) {
+    await Promise.all([
+      page.waitForEvent("domcontentloaded"),
+      page.getByLabel("Your answer").evaluate((textarea, value) => {
+        textarea.value = value;
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        location.reload();
+      }, content),
+    ]);
+    assert.equal(await page.getByLabel("Your answer").inputValue(), content);
+  }
   await click("Submit answer");
   await heading("How would you validate an index?").waitFor();
   await click("Skip question");
@@ -149,7 +163,7 @@ try {
     "%PDF-",
   );
   console.log(
-    "PASS guest strict questions, drafts after refresh, submit, skip, PDF report",
+    "PASS guest strict questions, committed draft and immediate-reload edits/deletion, submit, skip, PDF report",
   );
   await path("register");
   await page.getByLabel("Your name").fill("Practice Tester");
