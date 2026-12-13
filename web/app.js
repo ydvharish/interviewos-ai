@@ -485,7 +485,7 @@ function bindLanguages(form, initial) {
   const label = code => choices.includes(code) ? code : "other";
   let selected = [...initial];
   const options = [...choices.map(code => [code,languageName(code)]), ["other","Other language…"]];
-  mode.value = initial.length > 1 ? "multi" : "single";
+  mode.value = initial.length > 1 ? "multi" : initial[0] === "en" ? "english" : "single";
 
   function readRows() {
     return [...rows.children].map(row => {
@@ -495,6 +495,10 @@ function bindLanguages(form, initial) {
   }
 
   function describe() {
+    if (mode.value === "english") {
+      help.textContent = "Questions and voice input default to English. Enter custom questions in English to practise them in their original wording.";
+      return;
+    }
     let extra = false;
     try { extra = readRows().some(code => !hasBank(resolveLanguage(code))); } catch { extra = true; }
     help.textContent = (mode.value === "multi" ? "Generated questions rotate through your languages. You can answer in any of them or mix them. " : "") +
@@ -504,7 +508,8 @@ function bindLanguages(form, initial) {
 
   function render() {
     const multi = mode.value === "multi";
-    const active = multi ? selected : selected.slice(0,1);
+    const active = mode.value === "english" ? [] : multi ? selected : selected.slice(0,1);
+    rows.hidden = !active.length;
     rows.innerHTML = active.map((code,i) => {
       const select = '<select aria-label="Interview language ' + (i+1) + '">' + values(options,label(code)) + '</select>';
       const custom = '<input aria-label="Language code ' + (i+1) + '" placeholder="Language code, e.g. fr-CA" maxlength="35" value="' + esc(label(code) === "other" ? code : "") + '"' + (label(code) === "other" ? " required" : " hidden disabled") + '>';
@@ -517,7 +522,8 @@ function bindLanguages(form, initial) {
 
   mode.addEventListener("change", () => {
     const active = readRows();
-    selected = active.length === 1 ? [...active,...selected.slice(1)] : active;
+    if (active.length) selected = active.length === 1 ? [...active,...selected.slice(1)] : active;
+    if (mode.value === "single" && selected[0] === "en") selected = [selected.find(code => code !== "en") || "hi"];
     if (mode.value === "multi" && selected.length === 1) selected.push(selected[0] === "hi" ? "en" : "hi");
     render();
   });
@@ -545,6 +551,7 @@ function bindLanguages(form, initial) {
   });
   render();
   return () => {
+    if (mode.value === "english") return ["en"];
     const result = readRows().map(resolveLanguage);
     if (new Set(result).size !== result.length) throw Error("Choose a different language for each selection.");
     return result;
@@ -613,7 +620,7 @@ async function setup(mode, id) {
  ${field("Duration in minutes", `<input type="number" name="duration_minutes" required min="1" max="120" value="${esc(current.duration_minutes || 30)}">`)}
  </div>
  <div class="form-block"><h3>Interview languages</h3>
- ${field("Language mode", '<select name="language_mode"><option value="single">Single language</option><option value="multi">Multiple languages</option></select>')}
+ ${field("Language mode", '<select name="language_mode"><option value="english">English only (default)</option><option value="single">Choose a single language</option><option value="multi">Multiple languages</option></select>')}
  <div class="formgrid" id="language-rows"></div>
  <button type="button" id="add-language" class="btn secondary tiny" hidden>Add another language</button>
  <p class="help" id="language-help" aria-live="polite"></p></div>
