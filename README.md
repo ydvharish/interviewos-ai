@@ -11,7 +11,7 @@ A mock-interview workspace for practising a role, rehearsing your own questions,
 1. Open the device-only portfolio or run the full application below.
 2. Choose **Custom**, **Automatic** or **Hybrid**. For strict custom practice, enter the exact questions to ask. For automatic practice, confirm the role, skills and difficulty. The public demo reads PDF, DOCX and TXT files on the device. You can also paste text and edit the extracted skills before starting.
    In **Interview languages**, the default is **English only**. To switch, select another single language or choose **Multiple languages** to rotate generated questions in your chosen order. You can mix languages in an answer. For example, select Hindi and English for alternating questions, or select Hinglish for Hindi in Latin script. Custom questions keep the text you enter. For languages outside the built-in bank, the public demo can use a supported browser translation pack, or you can supply questions yourself.
-3. Check the devices you want to use. Typing works without camera or microphone permission.
+3. Check the devices you want to use. Enable the camera and face forward for calibration. Choose **Start hands-free** in the interview room to speak your answers. The English recognizer runs on your device. The default pause is 2.5 seconds and the answer limit is 90 seconds. [Voice setup](docs/HANDS_FREE.md)
 4. Submit answers as you go. Review the question-level report, download the PDF or export your transcript.
 
 ## Run the full application
@@ -32,7 +32,7 @@ Open **http://localhost:8000**. Startup initializes the SQLite schema in `data/i
 | Interviews | Exact custom wording, reviewed skills, difficulty-aware prompts, hybrid allocation and bounded follow-ups |
 | Résumés and banks | Upload résumé documents, edit extracted skills and import or manage CSV/JSON question banks |
 | Voice and camera | Read-aloud, recording, dictation and optional calibration. Local landmark processing needs the optional verified assets. Confirmed audio may be submitted for transcription |
-| Practice integrity | Camera observations are advisory. The fifth countable warning ends strict practice and preserves submitted answers |
+| Practice integrity | Sustained head turns, downward tilts, face absence, additional faces and visible phones can trigger practice warnings. The fifth countable warning ends strict practice and preserves submitted answers |
 | Recovery | Saved drafts, an account-scoped submission queue, idempotent writes, browser-local storage and offline reload |
 | Feedback | Question and skill summaries, local or configured model evaluation, history, PDF and transcript |
 | Accounts | Password sessions, optional Google OAuth, data export and deletion, admin usage view and operator retention tooling |

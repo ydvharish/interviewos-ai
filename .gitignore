@@ -13,3 +13,5 @@ playwright-report/
 test-results/
 web/assets/vision/
 web/assets/resume/
+web/assets/speech/
+web/assets/vad/
