@@ -19,6 +19,8 @@ const allowed = new Set([
   "report.js",
   "resume-local.js",
   "practice-bank.js",
+  "languages.js",
+  "language-bank.json",
   "pose.js",
   "vision-runtime.js",
   "vision-worker.js",
@@ -46,7 +48,7 @@ async function fixture(url) {
     headers: {
       "content-type": name.endsWith(".js")
         ? "application/javascript"
-        : name.endsWith(".css")
+        : name.endsWith(".json") ? "application/json" : name.endsWith(".css")
           ? "text/css"
           : "text/html",
     },
@@ -187,10 +189,17 @@ try {
   );
   assert.equal(await page.locator("#local-resume-text").inputValue(), "");
   await page.locator("[name=skills]").fill("Docker");
-  await page.locator("[name=max_questions]").fill("1");
+  await page.getByLabel("Language mode").selectOption("multi");
+  await page.getByLabel("Interview language 1", {exact:true}).selectOption("hi");
+  await page.getByLabel("Interview language 2", {exact:true}).selectOption("en");
+  await page.locator("[name=max_questions]").fill("2");
   await page.getByRole("button", { name: "Continue to device check" }).click();
   await page.getByRole("button", { name: "Begin interview" }).click();
-  await page.getByRole("heading", { name: /Docker/i }).waitFor();
+  await page.getByRole("heading", { name: /Docker.*कैसे/ }).waitFor();
+  await page.getByLabel("Dictation language").selectOption("en");
+  await page.getByLabel("Your answer").fill("Docker में मैं image build करके tests चलाता हूँ।");
+  await page.getByRole("button", {name:"Submit answer"}).click();
+  await page.locator('h2.question[lang="en"]').waitFor();
   await page
     .getByLabel("Your answer")
     .fill(

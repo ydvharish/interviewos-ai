@@ -13,7 +13,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const web = new URL("../web/",import.meta.url);
 const staticPath=path=>/^\/[a-z0-9.-]*$/i.test(path) ||
   /^\/assets\/resume\/(?:build\/pdf(?:\.worker)?\.min\.mjs|cmaps\/[\w-]+\.bcmap)$/.test(path);
-const contentType=name=>/\.(mjs|js)$/.test(name)?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".bcmap")?"application/octet-stream":"text/html";
+const contentType=name=>/\.(mjs|js)$/.test(name)?"text/javascript":name.endsWith(".json")?"application/json":name.endsWith(".css")?"text/css":name.endsWith(".bcmap")?"application/octet-stream":"text/html";
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,"http://localhost").pathname;
   if (!staticPath(path)) { res.writeHead(404).end(); return; }
