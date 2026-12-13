@@ -4,6 +4,9 @@ on:
     branches: [feature/interviewos-ai-platform]
     paths:
       - '.github/workflows/model-checks.yml'
+      - 'backend/providers.py'
+      - 'scripts/benchmark_local_interview.py'
+      - 'scripts/ci_local_model.sh'
   workflow_dispatch:
 permissions:
   contents: read
