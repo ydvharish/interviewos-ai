@@ -9,7 +9,7 @@ A mock-interview workspace for practising a role, rehearsing your own questions,
 ## Start an interview
 
 1. Open the device-only portfolio or run the full application below.
-2. Choose **Custom**, **Automatic** or **Hybrid**. For strict custom practice, enter the exact questions to ask. For automatic practice, confirm the role, skills and difficulty. A local account can upload PDF, DOCX or TXT.
+2. Choose **Custom**, **Automatic** or **Hybrid**. For strict custom practice, enter the exact questions to ask. For automatic practice, confirm the role, skills and difficulty. The public demo reads PDF, DOCX and TXT files on the device. You can also paste text and edit the extracted skills before starting.
 3. Check the devices you want to use. Typing works without camera or microphone permission.
 4. Submit answers as you go. Review the question-level report, download the PDF or export your transcript.
 
