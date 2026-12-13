@@ -23,8 +23,8 @@ test('head-down and side warnings require a sustained direction; roll stays gene
 test('phone classification uses only the actual object label and score',()=>{
   const predictions=(name,score)=>({detections:[{categories:[{categoryName:name,score}]}]});
   assert.equal(phoneVisible(predictions('book',0.99)),false);
-  assert.equal(phoneVisible(predictions('cell phone',0.54)),false);
-  assert.equal(phoneVisible(predictions('cell phone',0.8)),true);
+  assert.equal(phoneVisible(predictions('cell phone',0.44)),false);
+  assert.equal(phoneVisible(predictions('cell phone',0.45)),true);
   assert.equal(phoneVisible({detections:[]}),false);
   assert.equal(phoneVisible({pose:{pitch:80}}),false);
 });
