@@ -43,6 +43,10 @@ try {
   }
   await go("dashboard");
   await heading("Practice dashboard").waitFor();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.reload();
+  await heading("Practice dashboard").waitFor();
   await page.evaluate(async () => {
     const {createCameraTracker} = await import("/vision-runtime.js");
     const detector = await createCameraTracker(true);
