@@ -2,13 +2,13 @@
 
 A mock-interview workspace for practising a role, rehearsing your own questions, or working through a résumé. Device-only practice needs no account or API key. The full application adds résumé uploads, reusable question banks, account history and optional model providers.
 
-[Launch the public practice demo](https://ydvharish.github.io/interviewos-ai/) · [Review the implementation](https://github.com/ydvharish/interviewos-ai/pull/1)
+[Open InterviewOS with accounts and saved reports](https://interviewosai.pythonanywhere.com/) · [Practise on this device](https://ydvharish.github.io/interviewos-ai/) · [Review the implementation](https://github.com/ydvharish/interviewos-ai/pull/1)
 
 ![InterviewOS practice dashboard and the three interview modes](docs/dashboard.png)
 
 ## Start an interview
 
-1. Open the device-only portfolio or run the full application below.
+1. Open the hosted application and choose **Sign in → Create an account** to save interview history. Guest practice is also available.
 2. Choose **Custom**, **Automatic** or **Hybrid**. For strict custom practice, enter the exact questions to ask. For automatic practice, confirm the role, skills and difficulty. The public demo reads PDF, DOCX and TXT files on the device. You can also paste text and edit the extracted skills before starting.
    In **Interview languages**, the default is **English only**. To switch, select another single language or choose **Multiple languages** to rotate generated questions in your chosen order. You can mix languages in an answer. For example, select Hindi and English for alternating questions, or select Hinglish for Hindi in Latin script. Custom questions keep the text you enter. For languages outside the built-in bank, the public demo can use a supported browser translation pack, or you can supply questions yourself.
 3. Check the devices you want to use. Enable the camera and face forward for calibration. Choose **Start hands-free** in the interview room to speak your answers. The English recognizer runs on your device. The default pause is 2.5 seconds and the answer limit is 90 seconds. [Voice setup](docs/HANDS_FREE.md)
