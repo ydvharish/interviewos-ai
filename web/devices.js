@@ -1,5 +1,5 @@
-import {delta, orientation, PoseMonitor} from './pose.js';
-import {loadLocalDetector} from './vision-runtime.js';
+import {delta, PhoneMonitor, PoseMonitor} from './pose.js';
+import {createCameraTracker} from './vision-runtime.js';
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
@@ -12,9 +12,12 @@ const micConstraints = id => ({audio:{echoCancellation:true, noiseSuppression:tr
   ...(id ? {deviceId:{exact:id}} : {})}, video:false});
 const identifier = () => crypto.randomUUID();
 const cameraAdvice = {
-  face_absent:'Camera advisory: your face has been out of view. Reposition if comfortable.',
-  multiple_faces:'Camera advisory: more than one face has been in view.',
-  head_pose:'Camera advisory: your head position changed from calibration. Adjust if comfortable.'
+  face_absent:'The camera has not detected a face for several seconds.',
+  multiple_faces:'The camera has detected more than one face for several seconds.',
+  head_pose:'Your head position changed from calibration. Adjust if comfortable.',
+  head_down:'Your head has been tilted down from its calibrated position.',
+  head_side:'Your head has been turned to the side for several seconds.',
+  phone_detected:'The local object detector identified a visible cell phone.'
 };
 
 export async function prepareTranscription(recording) {
@@ -51,9 +54,13 @@ export function encodeWav(samples) {
 }
 
 export class InterviewDevices {
-  constructor({onStatus=()=>{}, onEvent=()=>{}, onTranscript=()=>{}, onLevel=()=>{}, thresholds={}}={}) {
+  constructor({onStatus=()=>{}, onEvent=()=>{}, onTranscript=()=>{}, onLevel=()=>{}, onHealth=()=>{}, thresholds={}}={}) {
     Object.assign(this, {onStatus,onEvent,onTranscript,onLevel});
     this.monitor = new PoseMonitor(thresholds);
+    this.phoneMonitor = new PhoneMonitor(thresholds.phoneMs);
+    this.onHealth = onHealth;
+    this.health = {camera:'off',face:'off',phone:'off',message:'Camera monitoring is off.'};
+    this.phoneDetection = true;
     this.version = 0;
     this.cameraVersion = 0;
     this.voiceVersion = 0;
@@ -69,6 +76,19 @@ export class InterviewDevices {
     };
   }
   status(message) { this.onStatus(message); }
+  monitoringHealth() { return {...this.health}; }
+  setHealth(changes,message) {
+    const next={...this.health,...changes,message};
+    if (Object.keys(next).every(k=>next[k]===this.health[k])) return;
+    this.health=next;
+    this.onHealth(this.monitoringHealth());
+    this.status(message);
+  }
+  autoStartVision() {
+    if (!this.monitoring || !this.autoCalibrate || !this.stream || this.calibrating ||
+        this.worker || this.detector || this.health.face==='unavailable') return;
+    void this.calibrate().catch(()=>{}); // calibrate publishes the failure to onHealth.
+  }
   emit(kind, advisory=true, duration_ms=0) {
     if (!this.monitoring) return;
     Promise.resolve(this.onEvent(kind, identifier(), {duration_ms, advisory})).catch(()=>
@@ -78,7 +98,14 @@ export class InterviewDevices {
     if (!video) throw Error('Camera preview is missing.');
     this.stopCamera();
     const revision = this.cameraVersion;
-    const stream = await media().getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:12,max:20}},audio:false});
+    this.setHealth({camera:'requesting'},'Waiting for camera permission.');
+    let stream;
+    try {
+      stream = await media().getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:12,max:20}},audio:false});
+    } catch (error) {
+      if (revision===this.cameraVersion) this.setHealth({camera:'unavailable'},'Camera access is unavailable. Check browser permissions or continue with text.');
+      throw error;
+    }
     if (revision !== this.cameraVersion) { stopTracks(stream); return false; }
     this.stream = stream;
     this.video = video;
@@ -96,18 +123,21 @@ export class InterviewDevices {
       if (this.stream !== stream) return;
       this.emit('camera_disconnected');
       this.stopCamera();
-      this.status('Camera disconnected. You can continue with text.');
+      this.setHealth({camera:'disconnected'},'Camera disconnected. You can continue with text.');
     }, {once:true});
-    this.status('Camera preview ready. Face calibration is optional.');
+    this.setHealth({camera:'preview',face:'off',phone:'off'},'Camera preview ready.');
+    this.autoStartVision();
     return true;
   }
   stopCamera() {
     this.cameraVersion++;
+    this.calibrating=false;
     this.stopVision();
     stopTracks(this.stream);
     if (this.video) this.video.srcObject = null;
     this.stream = this.video = null;
     this.monitor.neutral = null;
+    this.setHealth({camera:'off',face:'off',phone:'off'},'Camera monitoring is off.');
   }
   stopVision() {
     clearTimeout(this.frameTimer);
@@ -118,6 +148,7 @@ export class InterviewDevices {
     this.cancelWait?.();
     this.cancelWait = null;
     this.monitor.reset();
+    this.phoneMonitor.reset();
   }
   workerRequest(worker, message, transfer=[], timeout=1500) {
     return new Promise((resolve, reject) => {
@@ -141,17 +172,18 @@ export class InterviewDevices {
       try {
         worker = new Worker(new URL('./vision-worker.js', import.meta.url));
         this.worker = worker;
-        await this.workerRequest(worker,{type:'init'},[],20000);
-        return;
+        const state=await this.workerRequest(worker,{type:'init',phoneDetection:this.phoneDetection},[],25000);
+        return state.phoneReady;
       } catch {
         worker?.terminate();
         if (this.worker === worker) this.worker = null;
       }
     }
     if (revision !== this.cameraVersion) throw Error('Camera stopped.');
-    const detector = await loadLocalDetector();
+    const detector = await createCameraTracker(this.phoneDetection);
     if (revision !== this.cameraVersion) { detector.close(); throw Error('Camera stopped.'); }
     this.detector = detector;
+    return detector.phoneReady;
   }
   async sample(revision) {
     const video = this.video;
@@ -161,46 +193,88 @@ export class InterviewDevices {
     if (this.worker) {
       const frame = await createImageBitmap(video);
       if (!this.worker || revision !== this.cameraVersion) { frame.close(); return null; }
-      return this.workerRequest(this.worker,{type:'frame',frame,at},[frame]);
+      return this.workerRequest(this.worker,{type:'frame',frame,at,phoneDetection:this.phoneDetection},[frame],5000);
     }
     if (!this.detector) return null;
-    const result = this.detector.detectForVideo(video, at);
-    return {count:result.faceLandmarks.length, pose:orientation(result.facialTransformationMatrixes[0]?.data)};
+    return this.detector.detect(video,at,this.phoneDetection);
   }
   async calibrate() {
     if (!this.stream) throw Error('Enable your camera before calibration.');
     if (this.calibrating) throw Error('Calibration is already running.');
-    this.calibrating = true;
     const revision = ++this.cameraVersion;
+    this.calibrating = revision;
     this.stopVision();
     this.monitor.neutral = this.lastFrame = null;
+    this.baselineSamples=[];
+    this.lastSampleAt=null;
+    let waiting=false;
     try {
-      this.status('Loading the local face model…');
-      await this.setupVision(revision);
-      this.status('Look straight ahead and hold a comfortable neutral position.');
-      const samples = [];
+      this.setHealth({face:'loading',phone:this.phoneDetection?'loading':'off'},'Loading camera models on this device.');
+      const phoneReady=await this.setupVision(revision);
+      if(revision!==this.cameraVersion) throw Error('Camera stopped.');
+      this.setHealth({face:'calibrating',phone:phoneReady?'ready':this.phoneDetection?'unavailable':'off'},
+        'Look straight ahead and hold a comfortable neutral position.'+
+        (this.phoneDetection&&!phoneReady?' Phone detection is unavailable.':''));
       const deadline = performance.now()+10000;
-      while (performance.now() < deadline && revision === this.cameraVersion && samples.length < 7) {
+      while (performance.now() < deadline && revision === this.cameraVersion && !this.monitor.neutral) {
         const frame = await this.sample(revision);
-        if (frame?.count === 1 && frame.pose) {
-          if (samples.length && Object.keys(frame.pose).some(k => Math.abs(delta(frame.pose[k],samples[0][k])) > 7)) samples.length=0;
-          samples.push(frame.pose);
-        } else if (frame) samples.length=0;
-        if (samples.length < 7) await wait(160);
+        if (frame && revision===this.cameraVersion) this.observeFrame(frame,performance.now());
+        if (!this.monitor.neutral) await wait(150);
       }
       if (revision !== this.cameraVersion) throw Error('Camera stopped.');
-      if (samples.length < 7) throw Error('Calibration needs one steadily visible face. Adjust lighting or continue without tracking.');
-      const base = samples[0];
-      this.monitor.neutral = Object.fromEntries(Object.keys(base).map(k => [k,
-        base[k] + samples.reduce((sum,p) => sum+delta(p[k],base[k]),0)/samples.length]));
-      this.status('Neutral position saved for this session. Camera signals are advisory.');
+      if (!this.monitor.neutral) {
+        waiting=true;
+        const message='Waiting for one steady face. Face count remains active; head direction starts after calibration.';
+        this.setHealth({face:'waiting_for_face'},message);
+        this.watchFrames(revision);
+        throw Error(message);
+      }
       this.watchFrames(revision);
       return true;
     } catch (error) {
-      if (revision === this.cameraVersion) this.stopVision();
-      if (/fetch|module|import|wasm/i.test(String(error))) throw Error('Face tracking assets are unavailable. Install the optional vision assets or continue with the camera preview.');
+      if (revision === this.cameraVersion && !waiting) {
+        this.stopVision();
+        const message='Camera tracking is unavailable. Check the local vision assets, then retry calibration. Preview and text remain available.';
+        this.setHealth({face:'unavailable',phone:this.phoneDetection?'unavailable':'off'},message);
+        throw Error(message,{cause:error});
+      }
       throw error;
-    } finally { this.calibrating = false; }
+    } finally {
+      if(this.calibrating===revision)this.calibrating=false;
+    }
+  }
+  observeFrame(frame,now) {
+    const gap=this.lastSampleAt===null?0:now-this.lastSampleAt;
+    this.lastSampleAt=now;
+    if (frame.phoneUnavailable) {
+      this.phoneMonitor.reset();
+      this.setHealth({phone:'unavailable'},'Phone detection stopped. Face monitoring can continue.');
+    }
+    if (!this.monitor.neutral) {
+      const samples=this.baselineSamples;
+      if(gap>800 || frame.count!==1 || !frame.pose) samples.length=0;
+      if(frame.count===1 && frame.pose) {
+        if(samples.length && Object.keys(frame.pose).some(k=>Math.abs(delta(frame.pose[k],samples[0][k]))>7)) samples.length=0;
+        samples.push(frame.pose);
+        if(samples.length>=7) {
+          const base=samples[0];
+          this.monitor.neutral=Object.fromEntries(Object.keys(base).map(k=>[k,
+            base[k]+samples.reduce((sum,p)=>sum+delta(p[k],base[k]),0)/samples.length]));
+          samples.length=0;
+          this.setHealth({face:'ready'},'Head position calibrated. Face monitoring is ready.'+
+            (this.health.phone==='unavailable'?' Phone detection is unavailable.':''));
+        }
+      }
+    } else if(this.health.face==='stalled') {
+      this.setHealth({face:'ready'},'Camera frames resumed. Face monitoring is ready.');
+    }
+    if (!this.monitoring) return;
+    const events=[this.monitor.update(frame.count,frame.pose,now),this.phoneMonitor.update(frame.phone,now)];
+    for(const event of events) {
+      if (!event) continue;
+      this.emit(event.kind,!this.strict || event.kind==='head_pose',event.duration_ms);
+      this.status(cameraAdvice[event.kind]);
+    }
   }
   async watchFrames(revision) {
     if (revision !== this.cameraVersion) return;
@@ -208,11 +282,10 @@ export class InterviewDevices {
     try {
       const frame = this.monitoring ? await this.sample(revision) : null;
       if (frame && this.monitoring && revision === this.cameraVersion) {
-        const event = this.monitor.update(frame.count, frame.pose, performance.now());
-        if (event) {
-          this.emit(event.kind,true,event.duration_ms);
-          this.status(cameraAdvice[event.kind]);
-        }
+        this.observeFrame(frame,performance.now());
+      } else if(this.monitoring && !document.hidden && this.lastSampleAt!==null &&
+                started-this.lastSampleAt>3500 && this.health.face==='ready') {
+        this.setHealth({face:'stalled'},'Camera frames have paused. Check the preview or reconnect your camera.');
       }
       // Slow inference automatically lowers capture rate. Only one frame is in flight.
       if (revision === this.cameraVersion) {
@@ -222,7 +295,8 @@ export class InterviewDevices {
     } catch {
       if (revision === this.cameraVersion) {
         this.stopVision();
-        this.status('Face tracking paused. Your interview and camera preview can continue.');
+        this.setHealth({face:'unavailable',phone:this.phoneDetection?'unavailable':'off'},
+          'Camera tracking stopped. Retry calibration or continue with text.');
       }
     }
   }
@@ -264,10 +338,12 @@ export class InterviewDevices {
     if (!document.fullscreenEnabled || !element.requestFullscreen) throw Error('Fullscreen is unavailable in this browser.');
     await element.requestFullscreen();
   }
-  startMonitoring({strict=false}={}) {
+  startMonitoring({strict=false,autoCalibrate=true,phoneDetection=true}={}) {
     this.stopMonitoring();
     this.monitoring=true;
     this.strict=strict;
+    this.autoCalibrate=autoCalibrate;
+    this.phoneDetection=phoneDetection;
     this.lastIncident=-Infinity;
     let wasFullscreen=!!document.fullscreenElement;
     let hidden=document.hidden;
@@ -284,6 +360,7 @@ export class InterviewDevices {
       if (!hidden && document.hidden) incident('tab_hidden');
       hidden=document.hidden;
       this.monitor.reset();
+      this.phoneMonitor.reset();
     });
     listen(document,'fullscreenchange',()=>{
       if (wasFullscreen && !document.fullscreenElement) incident('fullscreen_exit');
@@ -295,12 +372,14 @@ export class InterviewDevices {
     });
     listen(window,'focus',()=>clearTimeout(this.blurTimer));
     listen(window,'pagehide',()=>this.dispose());
+    this.autoStartVision();
   }
   stopMonitoring() {
     this.monitoring=false;
     clearTimeout(this.blurTimer);
     this.stopCallbacks.splice(0).forEach(fn=>fn());
     this.monitor.reset();
+    this.phoneMonitor.reset();
   }
   localVoices() { return (globalThis.speechSynthesis?.getVoices() || []).filter(voice=>voice.localService); }
   speak(text,{lang='en-US',voiceURI,rate=1}={}) {

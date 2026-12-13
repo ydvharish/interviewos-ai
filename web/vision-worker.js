@@ -1,17 +1,13 @@
 // A classic worker supports the WASM runtime's importScripts loader.
 let detector;
-let orientation;
 self.onmessage = async ({data}) => {
   try {
     if (data.type === 'init') {
       const runtime = await import('./vision-runtime.js');
-      ({orientation} = await import('./pose.js'));
-      detector = await runtime.loadLocalDetector();
-      self.postMessage({ready:true});
+      detector = await runtime.createCameraTracker(data.phoneDetection);
+      self.postMessage({ready:true,phoneReady:detector.phoneReady});
     } else if (data.type === 'frame') {
-      const result = detector.detectForVideo(data.frame, data.at);
-      self.postMessage({count:result.faceLandmarks.length,
-        pose:orientation(result.facialTransformationMatrixes[0]?.data)});
+      self.postMessage(detector.detect(data.frame, data.at,data.phoneDetection));
     }
   } catch {
     self.postMessage({error:'Local face tracking could not process a camera frame.'});

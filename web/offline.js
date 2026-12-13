@@ -7,6 +7,10 @@ const ACTIVE = new Set(["active","paused"]);
 const COUNTABLE = new Set(["tab_hidden","fullscreen_exit"]);
 const ADVISORY = new Set(["face_absent","multiple_faces","head_turn","head_pose","focus_loss","focus_lost",
   "low_light","tracking_uncertain","camera_disconnected","microphone_disconnected"]);
+const warningMinMs = new Map(Object.entries({
+  tab_hidden:0, fullscreen_exit:0, focus_lost:0, head_side:2500, head_down:2500,
+  multiple_faces:2000, face_absent:4000, phone_detected:1200
+}));
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
 const key = (...parts) => JSON.stringify(parts);
@@ -94,6 +98,9 @@ export function prepareSession(input = {}, stamp = now(), translateMissing = fal
   const languages = [...new Set(sessionLanguages(input).map(resolveLanguage))];
   const config = {
     languages,
+    monitoring_version:integer(input.monitoring_version ?? 1,1,2,"Monitoring version"),
+    voice_silence_ms:integer(input.voice_silence_ms ?? 2500,1000,10000,"Answer silence interval"),
+    voice_answer_seconds:integer(input.voice_answer_seconds ?? 90,15,300,"Answer time limit"),
     mode,difficulty, max_questions:count, custom_percent:percent, category:String(input.category || "technical"),
     title:String(input.title || "Offline practice").slice(0,160),role:String(input.role || "").slice(0,160),
     strict:input.strict === true, strict_custom:input.strict_custom !== false, proctoring:input.proctoring === true,
@@ -162,7 +169,7 @@ export function applyAnswer(s,payload,stamp = now()) {
 export function applyEvent(s,payload,stamp = now()) {
   expire(s,stamp);
   const id = eventKey(payload), kind = payload.kind;
-  if (!COUNTABLE.has(kind) && !ADVISORY.has(kind)) fail("Unknown monitoring event.");
+  if (!COUNTABLE.has(kind) && !ADVISORY.has(kind) && !warningMinMs.has(kind) && kind !== "background_audio" && kind !== "speech_during_quiet_interval") fail("Unknown monitoring event.");
   const prior = s.events.find(e => e.event_id === id);
   if (prior) {
     if (prior.kind !== kind) fail("Event ID already used.",409);
@@ -170,12 +177,16 @@ export function applyEvent(s,payload,stamp = now()) {
   }
   if (s.status !== "active" || !s.config.proctoring) return s;
   const previous = s.events.findLast(e => e.countable);
-  const countable = s.config.strict && COUNTABLE.has(kind) && (!previous || stamp-previous.received_at >= 8);
+  const minimum = warningMinMs.get(kind);
+  const eligible = s.config.monitoring_version === 2
+    ? minimum !== undefined && (Number.isFinite(payload.duration_ms) ? payload.duration_ms : 0) >= minimum
+    : s.config.strict && COUNTABLE.has(kind);
+  const countable = eligible && (!previous || stamp-previous.received_at >= 8);
   if (!countable && s.events.length >= 500) fail("Monitoring advisory event limit reached.",429);
   s.events.push({event_id:id,kind,countable,counted:countable,received_at:stamp,occurred_at:Number.isFinite(payload.occurred_at) ? payload.occurred_at : stamp,duration_ms:Math.max(0,Math.min(86400000,Number(payload.duration_ms)||0))});
   if (countable) s.warning_count++;
   s.updated_at = stamp;
-  if (s.warning_count >= 5) finalize(s,"terminated","warning_limit",stamp);
+  if (s.config.strict && s.warning_count >= 5) finalize(s,"terminated","warning_limit",stamp);
   return s;
 }
 export function makeReport(s) {

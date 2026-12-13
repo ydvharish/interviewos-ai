@@ -47,8 +47,13 @@ export class PoseMonitor {
         relative[key] = this.previous ? this.previous[key] + 0.35 * delta(value, this.previous[key]) : value;
       }
       this.previous = relative;
-      if (Object.keys(relative).some(key => Math.abs(relative[key]) > this.limits[key])) {
-        kind = 'head_pose';
+      if (Math.abs(relative.yaw)>this.limits.yaw || Math.abs(relative.pitch)>this.limits.pitch ||
+          Math.abs(relative.roll)>this.limits.roll) {
+        // Canonical face looks along +Z, with +Y up. Positive rotation
+        // about X tilts its forward vector down toward -Y.
+        if (relative.pitch>this.limits.pitch) kind='head_down';
+        else if (Math.abs(relative.yaw)>this.limits.yaw) kind='head_side';
+        else kind='head_pose';
         minimum = this.limits.poseMs;
       }
     }
@@ -61,5 +66,21 @@ export class PoseMonitor {
     if (!kind || this.fired || now - this.since < minimum) return null;
     this.fired = true;
     return {kind, duration_ms:Math.round(now - this.since)};
+  }
+}
+
+export class PhoneMonitor {
+  constructor(minimumMs=2000) {this.minimumMs=minimumMs;this.reset();}
+  reset() {this.since=null;this.last=null;this.fired=false;}
+  update(visible,now) {
+    // Undefined is an interleaved face-only frame, not a negative object result.
+    if (typeof visible!=='boolean') return null;
+    if (!visible) {this.reset();return null;}
+    if (this.last===null || now-this.last>1200) this.reset();
+    this.last=now;
+    if (this.since===null) this.since=now;
+    if (this.fired || now-this.since<this.minimumMs) return null;
+    this.fired=true;
+    return {kind:'phone_detected',duration_ms:Math.round(now-this.since)};
   }
 }
