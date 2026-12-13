@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.db*
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+data/
+playwright-report/
+test-results/
+web/assets/vision/
+web/assets/resume/
+web/assets/speech/
+web/assets/vad/

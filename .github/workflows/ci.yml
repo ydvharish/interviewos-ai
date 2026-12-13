@@ -1,0 +1,107 @@
+name: Verify InterviewOS
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -c requirements.lock -r requirements.txt pytest
+      - name: Check advisories for the pinned runtime packages
+        if: github.event_name == 'pull_request'
+        run: |
+          python -m pip install pip-audit
+          python -m pip_audit -r requirements.lock --no-deps --disable-pip
+      - run: python -m pytest -q
+      - run: node --test tests/*.test.mjs
+      - run: python scripts/test_devices_browser.py /usr/bin/google-chrome
+      - run: docker build -t interviewos:ci .
+      - name: Smoke test the built container
+        run: |
+          docker run -d --name interviewos --publish 127.0.0.1:8000:8000 interviewos:ci
+          curl --fail --retry 12 --retry-all-errors --retry-delay 1 --max-time 5 http://127.0.0.1:8000/api/health || { docker logs interviewos; exit 1; }
+          docker stop interviewos
+      - name: Install browser test driver
+        if: github.event_name == 'pull_request'
+        run: npm install --no-save --package-lock=false playwright@1.62.1
+      - name: Run end-to-end Chromium checks
+        if: github.event_name == 'pull_request'
+        env:
+          UI_BROWSER: /usr/bin/google-chrome
+          BROWSER_PATH: /usr/bin/google-chrome
+        run: |
+          python scripts/install_vad.py
+          node scripts/test_speech_vad.mjs --browser
+          node scripts/test_handsfree_browser.mjs
+          python scripts/install_resume_assets.py
+          node scripts/test_workspace_browser.mjs
+          UI_IN_PROCESS=1 UI_USERNAME=1 node scripts/test_workspace_browser.mjs
+          node scripts/test_offline_browser.mjs
+          node scripts/test_pages_browser.mjs
+          node scripts/test_resume_browser.mjs
+  public-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/interviewos-ai-platform' && startsWith(github.event.head_commit.message, '[verify-public]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: node scripts/test_cloudflare_public.mjs
+        env:
+          UI_BROWSER: /usr/bin/google-chrome
+  cloudflare:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false wrangler@4.173.1
+      - name: Exercise Worker and D1 locally
+        run: |
+          ./node_modules/.bin/wrangler d1 execute DB --local --file scripts/cloudflare-schema.sql
+          log="$RUNNER_TEMP/interviewos-worker.log"
+          ./node_modules/.bin/wrangler dev --local --port 8787 > "$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8787/api/health || { cat "$log"; exit 1; }
+          node scripts/test_cloudflare_stage.mjs || { cat "$log"; exit 1; }
+  models:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [speech, vision]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify bundled English speech recognition
+        if: matrix.model == 'speech'
+        run: |
+          python scripts/install_speech.py
+          python scripts/test_local_speech_browser.py --browser /usr/bin/google-chrome
+      - name: Verify camera inference
+        if: matrix.model == 'vision'
+        run: |
+          python scripts/install_vision.py
+          python scripts/test_vision_browser.py /usr/bin/google-chrome

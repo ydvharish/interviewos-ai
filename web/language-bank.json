@@ -1,0 +1,416 @@
+{
+  "hi": {
+    "name": "Hindi",
+    "questions": [
+      "{s} कैसे काम करता है?",
+      "{s} का इस्तेमाल कब करना चाहिए?",
+      "{s} से जुड़ी समस्या की वजह कैसे ढूँढेंगे?",
+      "{s} के दो तरीकों की तुलना कैसे करेंगे?",
+      "{s} का नतीजा सही है, यह कैसे जाँचेंगे?",
+      "{s} से जुड़े किसी अनुभव में आपकी क्या भूमिका थी?"
+    ],
+    "levels": [
+      "एक आसान उदाहरण दें।",
+      "अपना तरीका और उसकी वजह समझाएँ।",
+      "सीमाओं, विकल्पों और उनके असर की तुलना करें।"
+    ],
+    "contexts": [
+      "समय कम हो",
+      "जानकारी अधूरी हो",
+      "ज़रूरतें बदलें",
+      "संसाधन कम हों",
+      "टीम नई हो"
+    ]
+  },
+  "hi-Latn": {
+    "name": "Hinglish",
+    "questions": [
+      "{s} kaise kaam karta hai?",
+      "Aap {s} kab use karenge?",
+      "{s} mein problem ka cause kaise dhoondhenge?",
+      "{s} ke do approaches ko kaise compare karenge?",
+      "{s} ka result sahi hai, yeh kaise verify karenge?",
+      "{s} se jude kisi project mein aapka contribution kya tha?"
+    ],
+    "levels": [
+      "Ek simple example dein.",
+      "Apna approach aur uski wajah samjhaayein.",
+      "Constraints, alternatives aur impact compare karein."
+    ],
+    "contexts": [
+      "time kam ho",
+      "information adhuri ho",
+      "requirements badlein",
+      "resources kam hon",
+      "team nayi ho"
+    ]
+  },
+  "bn": {
+    "name": "Bengali",
+    "questions": [
+      "{s} কীভাবে কাজ করে?",
+      "কখন {s} ব্যবহার করবেন?",
+      "{s} নিয়ে সমস্যার কারণ কীভাবে খুঁজবেন?",
+      "{s} নিয়ে দুটি পদ্ধতির তুলনা কীভাবে করবেন?",
+      "{s} থেকে পাওয়া ফল কীভাবে যাচাই করবেন?",
+      "{s} নিয়ে একটি কাজে আপনার ভূমিকা কী ছিল?"
+    ],
+    "levels": [
+      "একটি সহজ উদাহরণ দিন।",
+      "আপনার পদ্ধতি ও যুক্তি ব্যাখ্যা করুন।",
+      "সীমাবদ্ধতা, বিকল্প ও প্রভাব তুলনা করুন।"
+    ],
+    "contexts": [
+      "সময় কম",
+      "তথ্য অসম্পূর্ণ",
+      "চাহিদা বদলাচ্ছে",
+      "সম্পদ সীমিত",
+      "দলটি নতুন"
+    ]
+  },
+  "mr": {
+    "name": "Marathi",
+    "questions": [
+      "{s} कसे काम करते?",
+      "{s} कधी वापराल?",
+      "{s} मधील समस्येचे कारण कसे शोधाल?",
+      "{s} च्या दोन पद्धतींची तुलना कशी कराल?",
+      "{s} चा परिणाम योग्य आहे हे कसे तपासाल?",
+      "{s} संबंधित एखाद्या प्रकल्पात तुमची भूमिका काय होती?"
+    ],
+    "levels": [
+      "एक सोपे उदाहरण द्या.",
+      "तुमची पद्धत आणि त्यामागचे कारण सांगा.",
+      "मर्यादा, पर्याय आणि परिणाम यांची तुलना करा."
+    ],
+    "contexts": [
+      "वेळ कमी आहे",
+      "माहिती अपुरी आहे",
+      "गरजा बदलत आहेत",
+      "साधने मर्यादित आहेत",
+      "संघ नवीन आहे"
+    ]
+  },
+  "gu": {
+    "name": "Gujarati",
+    "questions": [
+      "{s} કેવી રીતે કામ કરે છે?",
+      "તમે {s} ક્યારે વાપરશો?",
+      "{s} સાથેની સમસ્યાનું કારણ કેવી રીતે શોધશો?",
+      "{s} માટે બે પદ્ધતિઓ કેવી રીતે સરખાવશો?",
+      "{s} નું પરિણામ સાચું છે તે કેવી રીતે તપાસશો?",
+      "{s} સાથેના એક પ્રોજેક્ટમાં તમારી ભૂમિકા શું હતી?"
+    ],
+    "levels": [
+      "એક સરળ ઉદાહરણ આપો.",
+      "તમારી પદ્ધતિ અને કારણ સમજાવો.",
+      "મર્યાદાઓ, વિકલ્પો અને અસર સરખાવો."
+    ],
+    "contexts": [
+      "સમય ઓછો છે",
+      "માહિતી અધૂરી છે",
+      "જરૂરિયાતો બદલાય છે",
+      "સાધનો મર્યાદિત છે",
+      "ટીમ નવી છે"
+    ]
+  },
+  "pa": {
+    "name": "Punjabi",
+    "questions": [
+      "{s} ਕਿਵੇਂ ਕੰਮ ਕਰਦਾ ਹੈ?",
+      "ਤੁਸੀਂ {s} ਕਦੋਂ ਵਰਤੋਗੇ?",
+      "{s} ਨਾਲ ਜੁੜੀ ਸਮੱਸਿਆ ਦਾ ਕਾਰਨ ਕਿਵੇਂ ਲੱਭੋਗੇ?",
+      "{s} ਲਈ ਦੋ ਤਰੀਕਿਆਂ ਦੀ ਤੁਲਨਾ ਕਿਵੇਂ ਕਰੋਗੇ?",
+      "{s} ਦਾ ਨਤੀਜਾ ਸਹੀ ਹੈ ਇਹ ਕਿਵੇਂ ਪਰਖੋਗੇ?",
+      "{s} ਨਾਲ ਜੁੜੇ ਕਿਸੇ ਪ੍ਰੋਜੈਕਟ ਵਿੱਚ ਤੁਹਾਡੀ ਕੀ ਭੂਮਿਕਾ ਸੀ?"
+    ],
+    "levels": [
+      "ਇੱਕ ਸੌਖੀ ਮਿਸਾਲ ਦਿਓ।",
+      "ਆਪਣਾ ਤਰੀਕਾ ਅਤੇ ਕਾਰਨ ਸਮਝਾਓ।",
+      "ਸੀਮਾਵਾਂ, ਬਦਲਾਂ ਅਤੇ ਅਸਰ ਦੀ ਤੁਲਨਾ ਕਰੋ।"
+    ],
+    "contexts": [
+      "ਸਮਾਂ ਘੱਟ ਹੈ",
+      "ਜਾਣਕਾਰੀ ਅਧੂਰੀ ਹੈ",
+      "ਲੋੜਾਂ ਬਦਲ ਰਹੀਆਂ ਹਨ",
+      "ਸਾਧਨ ਸੀਮਤ ਹਨ",
+      "ਟੀਮ ਨਵੀਂ ਹੈ"
+    ]
+  },
+  "ta": {
+    "name": "Tamil",
+    "questions": [
+      "{s} எப்படி வேலை செய்கிறது?",
+      "எப்போது {s} பயன்படுத்துவீர்கள்?",
+      "{s} தொடர்பான சிக்கலின் காரணத்தை எப்படிக் கண்டுபிடிப்பீர்கள்?",
+      "{s} தொடர்பான இரண்டு முறைகளை எப்படி ஒப்பிடுவீர்கள்?",
+      "{s} தரும் முடிவை எப்படிச் சரிபார்ப்பீர்கள்?",
+      "{s} தொடர்பான ஒரு திட்டத்தில் உங்கள் பங்கு என்ன?"
+    ],
+    "levels": [
+      "ஒரு எளிய உதாரணம் கொடுங்கள்.",
+      "உங்கள் அணுகுமுறையையும் காரணத்தையும் விளக்குங்கள்.",
+      "வரம்புகள், மாற்று வழிகள் மற்றும் விளைவுகளை ஒப்பிடுங்கள்."
+    ],
+    "contexts": [
+      "நேரம் குறைவு",
+      "தகவல் முழுமையாக இல்லை",
+      "தேவைகள் மாறுகின்றன",
+      "வளங்கள் குறைவு",
+      "குழு புதியது"
+    ]
+  },
+  "te": {
+    "name": "Telugu",
+    "questions": [
+      "{s} ఎలా పనిచేస్తుంది?",
+      "మీరు {s} ఎప్పుడు ఉపయోగిస్తారు?",
+      "{s} కు సంబంధించిన సమస్యకు కారణాన్ని ఎలా కనుగొంటారు?",
+      "{s} కోసం రెండు పద్ధతులను ఎలా పోలుస్తారు?",
+      "{s} ఫలితం సరైనదో ఎలా తనిఖీ చేస్తారు?",
+      "{s} కు సంబంధించిన ఒక ప్రాజెక్టులో మీ పాత్ర ఏమిటి?"
+    ],
+    "levels": [
+      "ఒక సులభమైన ఉదాహరణ ఇవ్వండి.",
+      "మీ విధానం మరియు కారణాన్ని వివరించండి.",
+      "పరిమితులు, ప్రత్యామ్నాయాలు మరియు ప్రభావాన్ని పోల్చండి."
+    ],
+    "contexts": [
+      "సమయం తక్కువ",
+      "సమాచారం అసంపూర్ణం",
+      "అవసరాలు మారుతున్నాయి",
+      "వనరులు పరిమితం",
+      "బృందం కొత్తది"
+    ]
+  },
+  "kn": {
+    "name": "Kannada",
+    "questions": [
+      "{s} ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ?",
+      "ನೀವು {s} ಅನ್ನು ಯಾವಾಗ ಬಳಸುತ್ತೀರಿ?",
+      "{s} ಸಂಬಂಧಿತ ಸಮಸ್ಯೆಯ ಕಾರಣವನ್ನು ಹೇಗೆ ಕಂಡುಕೊಳ್ಳುತ್ತೀರಿ?",
+      "{s} ಬಳಸುವ ಎರಡು ವಿಧಾನಗಳನ್ನು ಹೇಗೆ ಹೋಲಿಸುತ್ತೀರಿ?",
+      "{s} ಫಲಿತಾಂಶವನ್ನು ಹೇಗೆ ಪರಿಶೀಲಿಸುತ್ತೀರಿ?",
+      "{s} ಸಂಬಂಧಿತ ಯೋಜನೆಯಲ್ಲಿ ನಿಮ್ಮ ಪಾತ್ರ ಏನಾಗಿತ್ತು?"
+    ],
+    "levels": [
+      "ಒಂದು ಸರಳ ಉದಾಹರಣೆ ನೀಡಿ.",
+      "ನಿಮ್ಮ ವಿಧಾನ ಮತ್ತು ಅದರ ಕಾರಣ ವಿವರಿಸಿ.",
+      "ಮಿತಿಗಳು, ಪರ್ಯಾಯಗಳು ಮತ್ತು ಪರಿಣಾಮಗಳನ್ನು ಹೋಲಿಸಿ."
+    ],
+    "contexts": [
+      "ಸಮಯ ಕಡಿಮೆ",
+      "ಮಾಹಿತಿ ಅಪೂರ್ಣ",
+      "ಅಗತ್ಯಗಳು ಬದಲಾಗುತ್ತಿವೆ",
+      "ಸಂಪನ್ಮೂಲಗಳು ಸೀಮಿತ",
+      "ತಂಡ ಹೊಸದು"
+    ]
+  },
+  "ml": {
+    "name": "Malayalam",
+    "questions": [
+      "{s} എങ്ങനെയാണ് പ്രവർത്തിക്കുന്നത്?",
+      "എപ്പോഴാണ് നിങ്ങൾ {s} ഉപയോഗിക്കുക?",
+      "{s} സംബന്ധിച്ച പ്രശ്നത്തിന്റെ കാരണം എങ്ങനെ കണ്ടെത്തും?",
+      "{s} ഉപയോഗിക്കുന്ന രണ്ടു രീതികൾ എങ്ങനെ താരതമ്യം ചെയ്യും?",
+      "{s} നൽകുന്ന ഫലം എങ്ങനെ പരിശോധിക്കും?",
+      "{s} സംബന്ധിച്ച ഒരു പദ്ധതിയിൽ നിങ്ങളുടെ പങ്ക് എന്തായിരുന്നു?"
+    ],
+    "levels": [
+      "ലളിതമായ ഒരു ഉദാഹരണം നൽകുക.",
+      "നിങ്ങളുടെ രീതിയും കാരണവും വിശദീകരിക്കുക.",
+      "പരിമിതികളും മറ്റു വഴികളും അവയുടെ ഫലങ്ങളും താരതമ്യം ചെയ്യുക."
+    ],
+    "contexts": [
+      "സമയം കുറവാണ്",
+      "വിവരങ്ങൾ അപൂർണ്ണമാണ്",
+      "ആവശ്യങ്ങൾ മാറുന്നു",
+      "വിഭവങ്ങൾ കുറവാണ്",
+      "സംഘം പുതിയതാണ്"
+    ]
+  },
+  "ur": {
+    "name": "Urdu",
+    "questions": [
+      "{s} کیسے کام کرتا ہے؟",
+      "آپ {s} کب استعمال کریں گے؟",
+      "{s} سے متعلق مسئلے کی وجہ کیسے تلاش کریں گے؟",
+      "{s} کے دو طریقوں کا موازنہ کیسے کریں گے؟",
+      "{s} کے نتیجے کی درستی کیسے جانچیں گے؟",
+      "{s} سے متعلق کسی منصوبے میں آپ کا کردار کیا تھا؟"
+    ],
+    "levels": [
+      "ایک آسان مثال دیں۔",
+      "اپنا طریقہ اور وجہ بیان کریں۔",
+      "حدود، متبادل اور اثرات کا موازنہ کریں۔"
+    ],
+    "contexts": [
+      "وقت کم ہے",
+      "معلومات نامکمل ہیں",
+      "ضروریات بدل رہی ہیں",
+      "وسائل کم ہیں",
+      "ٹیم نئی ہے"
+    ]
+  },
+  "es": {
+    "name": "Spanish",
+    "questions": [
+      "¿Cómo funciona {s}?",
+      "¿Cuándo usarías {s}?",
+      "¿Cómo investigarías un fallo relacionado con {s}?",
+      "¿Cómo compararías dos formas de usar {s}?",
+      "¿Cómo verificarías un resultado obtenido con {s}?",
+      "¿Cuál fue tu contribución a un proyecto relacionado con {s}?"
+    ],
+    "levels": [
+      "Da un ejemplo sencillo.",
+      "Explica tu método y tus razones.",
+      "Compara las restricciones, las alternativas y el impacto."
+    ],
+    "contexts": [
+      "poco tiempo",
+      "información incompleta",
+      "requisitos cambiantes",
+      "recursos limitados",
+      "un equipo nuevo"
+    ]
+  },
+  "fr": {
+    "name": "French",
+    "questions": [
+      "Comment fonctionne {s} ?",
+      "Quand utiliseriez-vous {s} ?",
+      "Comment trouveriez-vous la cause d’un problème lié à {s} ?",
+      "Comment compareriez-vous deux approches utilisant {s} ?",
+      "Comment vérifieriez-vous un résultat obtenu avec {s} ?",
+      "Quel était votre rôle dans un projet lié à {s} ?"
+    ],
+    "levels": [
+      "Donnez un exemple simple.",
+      "Expliquez votre méthode et votre raisonnement.",
+      "Comparez les contraintes, les alternatives et leurs effets."
+    ],
+    "contexts": [
+      "temps limité",
+      "informations incomplètes",
+      "besoins changeants",
+      "ressources limitées",
+      "nouvelle équipe"
+    ]
+  },
+  "de": {
+    "name": "German",
+    "questions": [
+      "Wie funktioniert {s}?",
+      "Wann würden Sie {s} verwenden?",
+      "Wie würden Sie die Ursache eines Problems mit {s} finden?",
+      "Wie würden Sie zwei Ansätze mit {s} vergleichen?",
+      "Wie würden Sie ein Ergebnis mit {s} überprüfen?",
+      "Welche Rolle hatten Sie in einem Projekt mit {s}?"
+    ],
+    "levels": [
+      "Geben Sie ein einfaches Beispiel.",
+      "Erklären Sie Ihren Ansatz und Ihre Gründe.",
+      "Vergleichen Sie Einschränkungen, Alternativen und Auswirkungen."
+    ],
+    "contexts": [
+      "wenig Zeit",
+      "unvollständige Informationen",
+      "wechselnde Anforderungen",
+      "begrenzte Ressourcen",
+      "ein neues Team"
+    ]
+  },
+  "ar": {
+    "name": "Arabic",
+    "questions": [
+      "كيف يعمل {s}؟",
+      "متى تستخدم {s}؟",
+      "كيف تبحث عن سبب مشكلة تتعلق بـ {s}؟",
+      "كيف تقارن بين طريقتين لاستخدام {s}؟",
+      "كيف تتحقق من نتيجة حصلت عليها باستخدام {s}؟",
+      "ما دورك في مشروع يتعلق بـ {s}؟"
+    ],
+    "levels": [
+      "أعط مثالاً بسيطاً.",
+      "اشرح طريقتك وأسباب اختيارها.",
+      "قارن القيود والبدائل والآثار."
+    ],
+    "contexts": [
+      "وقت محدود",
+      "معلومات ناقصة",
+      "متطلبات متغيرة",
+      "موارد محدودة",
+      "فريق جديد"
+    ]
+  },
+  "ja": {
+    "name": "Japanese",
+    "questions": [
+      "{s}はどのように機能しますか。",
+      "どのような場合に{s}を使いますか。",
+      "{s}に関する問題の原因をどう調べますか。",
+      "{s}を使う二つの手法をどう比較しますか。",
+      "{s}で得た結果をどう検証しますか。",
+      "{s}に関わるプロジェクトで何を担当しましたか。"
+    ],
+    "levels": [
+      "簡単な例を挙げてください。",
+      "手順とその理由を説明してください。",
+      "制約と代替案、それぞれの影響を比較してください。"
+    ],
+    "contexts": [
+      "時間が限られている場合",
+      "情報が不完全な場合",
+      "要件が変わる場合",
+      "資源が限られている場合",
+      "新しいチームの場合"
+    ]
+  },
+  "zh": {
+    "name": "Chinese",
+    "questions": [
+      "{s} 的工作原理是什么？",
+      "你会在什么情况下使用 {s}？",
+      "你会如何排查与 {s} 有关的问题？",
+      "你会如何比较使用 {s} 的两种方法？",
+      "你会如何验证用 {s} 得到的结果？",
+      "你在与 {s} 有关的项目中承担了什么工作？"
+    ],
+    "levels": [
+      "请举一个简单的例子。",
+      "请说明你的方法和理由。",
+      "请比较限制条件、替代方案和实际影响。"
+    ],
+    "contexts": [
+      "时间有限",
+      "信息不完整",
+      "需求变化",
+      "资源有限",
+      "新组建的团队"
+    ]
+  },
+  "pt": {
+    "name": "Portuguese",
+    "questions": [
+      "Como funciona {s}?",
+      "Quando usaria {s}?",
+      "Como investigaria a causa de um problema com {s}?",
+      "Como compararia duas abordagens que usam {s}?",
+      "Como verificaria um resultado obtido com {s}?",
+      "Qual foi sua contribuição em um projeto relacionado a {s}?"
+    ],
+    "levels": [
+      "Dê um exemplo simples.",
+      "Explique seu método e os motivos da escolha.",
+      "Compare as restrições, as alternativas e o impacto."
+    ],
+    "contexts": [
+      "pouco tempo",
+      "informações incompletas",
+      "requisitos variáveis",
+      "recursos limitados",
+      "uma equipe nova"
+    ]
+  }
+}
