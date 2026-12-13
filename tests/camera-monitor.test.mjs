@@ -16,7 +16,7 @@ test('head-down and side warnings require a sustained direction; roll stays gene
       const event=monitor.update(1,{...neutral,[axis]:angle},t);
       if(event)emitted.push(event);
     }
-    assert.deepEqual(emitted,[{kind,duration_ms:4000}]);
+    assert.deepEqual(emitted,[{kind,duration_ms:kind==='head_side'?2250:4000}]);
   }
 });
 
@@ -35,10 +35,38 @@ test('phone gate requires continuous detections, recovers, and ignores unsampled
     const event=gate.update(t%500===0?true:undefined,t);
     if(event)emitted.push(event);
   }
-  assert.deepEqual(emitted,[{kind:'phone_detected',duration_ms:2000}]);
+  assert.deepEqual(emitted,[{kind:'phone_detected',duration_ms:500}]);
   assert.equal(gate.update(false,3200),null);
   assert.equal(gate.update(true,6000),null);
   assert.equal(gate.update(true,11000),null);
+});
+
+test('phone confirmation tolerates one missed frame and rearms only after a clear gap',()=>{
+  const gate = new PhoneMonitor();
+  assert.equal(gate.update(true,300),null);
+  assert.equal(gate.update(false,600),null);
+  assert.deepEqual(gate.update(true,900),{kind:'phone_detected',duration_ms:600});
+  assert.equal(gate.update(false,1200),null);
+  assert.equal(gate.update(true,1500),null);
+  gate.update(false,1800);
+  gate.update(false,2100);
+  assert.equal(gate.update(true,2400),null);
+  assert.deepEqual(gate.update(true,2800),{kind:'phone_detected',duration_ms:400});
+});
+
+test('brief glances reset sideways dwell before either direction can warn',()=>{
+  const monitor = new PoseMonitor();
+  monitor.neutral=neutral;
+  for(let t=0;t<1400;t+=100) assert.equal(monitor.update(1,{...neutral,yaw:40},t),null);
+  for(let t=1400;t<2200;t+=100) assert.equal(monitor.update(1,neutral,t),null);
+  const warnings=[];
+  for(let t=2200;t<5700;t+=100) {
+    const event=monitor.update(1,{...neutral,yaw:-40},t);
+    if(event) warnings.push({kind:event.kind,elapsed:t-2200});
+  }
+  assert.equal(warnings.length,1);
+  assert.equal(warnings[0].kind,'head_side');
+  assert.ok(warnings[0].elapsed>=2200 && warnings[0].elapsed<=2800);
 });
 
 test('absent face still generates an event while baseline is unavailable, then calibrates on recovery',()=>{

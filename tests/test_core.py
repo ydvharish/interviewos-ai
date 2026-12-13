@@ -176,6 +176,16 @@ class InterviewLifecycleTests(unittest.TestCase):
                 s=emit(kind,"another-"+str(i),5000)
         self.assertEqual((s["status"],s["warning_count"]),("active",5))
 
+    def test_confirmed_phone_has_independent_debounce(self):
+        with patch.object(core.time,"time",return_value=1000):
+            s=self.create(proctoring=True,strict=True,monitoring_version=2)
+            def emit(kind, key, duration):
+                return core.record_event(self.db,self.user,s["id"],{"kind":kind,"event_id":key,"duration_ms":duration})["warning_count"]
+            self.assertEqual(emit("head_side","side",2200),1)
+            self.assertEqual(emit("phone_detected","short",349),1)
+            self.assertEqual(emit("phone_detected","phone",350),2)
+            self.assertEqual(emit("phone_detected","repeat",600),2)
+
     def test_open_practice_events_never_terminate(self):
         s=self.create(proctoring=True,strict=False)
         for n in range(7):

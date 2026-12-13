@@ -76,6 +76,16 @@ test("new monitored practice counts sustained observations and keeps ambiguous s
     assert.equal(s.status,strict ? "terminated" : "active");
   }
 });
+test("a confirmed phone after another warning counts promptly but a duplicate phone does not", () => {
+  const s=prepareSession({...custom,strict:true,proctoring:true,monitoring_version:2},0);
+  const warn=(kind,id,t,duration_ms)=>applyEvent(s,{kind,event_id:id,duration_ms},t);
+  warn("head_side","side",2,2200);
+  warn("phone_detected","too-short",3,349);
+  assert.equal(s.warning_count,1);
+  warn("phone_detected","phone",3,350);
+  warn("phone_detected","repeat",4,600);
+  assert.equal(s.warning_count,2);
+});
 test("deadline applies before answer acceptance, and advisory practice never increments", () => {
   const s = prepareSession({...custom,proctoring:true,strict:false,duration_minutes:1},100);
   applyEvent(s,{kind:"tab_hidden",event_id:"e"},110); assert.equal(s.warning_count,0);
