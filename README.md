@@ -2,7 +2,7 @@
 
 A mock-interview workspace for practising a role, rehearsing your own questions, or working through a résumé. Device-only practice needs no account or API key. The full application adds résumé uploads, reusable question banks, account history and optional model providers.
 
-[Open InterviewOS with accounts and saved reports](https://interviewosai.pythonanywhere.com/) · [Practise on this device](https://ydvharish.github.io/interviewos-ai/) · [Review the implementation](https://github.com/ydvharish/interviewos-ai/pull/1)
+[Open InterviewOS on Cloudflare](https://interviewos-ai.hari241454.workers.dev/) · [PythonAnywhere edition with saved résumés and provider options](https://interviewosai.pythonanywhere.com/) · [Practise on this device](https://ydvharish.github.io/interviewos-ai/) · [Review the implementation](https://github.com/ydvharish/interviewos-ai/pull/1)
 
 ![InterviewOS practice dashboard and the three interview modes](docs/dashboard.png)
 
