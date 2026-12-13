@@ -3,17 +3,22 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
+import {existsSync} from "node:fs";
+import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {createRequire} from "node:module";
 
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const web = new URL("../web/",import.meta.url);
+const staticPath=path=>/^\/[a-z0-9.-]*$/i.test(path) ||
+  /^\/assets\/resume\/(?:build\/pdf(?:\.worker)?\.min\.mjs|cmaps\/[\w-]+\.bcmap)$/.test(path);
+const contentType=name=>/\.(mjs|js)$/.test(name)?"text/javascript":name.endsWith(".css")?"text/css":name.endsWith(".bcmap")?"application/octet-stream":"text/html";
 const server = createServer(async (req,res) => {
   const path = new URL(req.url,"http://localhost").pathname;
-  if (!/^\/[a-z0-9.-]*$/i.test(path)) { res.writeHead(404).end(); return; }
+  if (!staticPath(path)) { res.writeHead(404).end(); return; }
   const name = path === "/" ? "index.html" : path.slice(1);
-  const type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html";
+  const type = contentType(name);
   try {
     const data = await readFile(fileURLToPath(new URL(name,web)));
     res.writeHead(200,{"Content-Type":type+";charset=utf-8","Cache-Control":"no-store"}).end(data);
@@ -31,10 +36,9 @@ try {
     // Seed the same static shell using Playwright's local response fixtures.
     await ctx.route(origin+"/**",async route => {
       const path = new URL(route.request().url()).pathname;
-      if (!/^\/[a-z0-9.-]*$/i.test(path)) return route.fulfill({status:404,body:"Not found"});
+      if (!staticPath(path)) return route.fulfill({status:404,body:"Not found"});
       const file = path === "/" ? "index.html" : path.slice(1);
-      const contentType=file.endsWith(".js")?"text/javascript":file.endsWith(".css")?"text/css":"text/html";
-      try {await route.fulfill({body:await readFile(fileURLToPath(new URL(file,web))),contentType});}
+      try {await route.fulfill({body:await readFile(fileURLToPath(new URL(file,web))),contentType:contentType(file)});}
       catch {await route.fulfill({status:404,body:"Not found"});}
     });
     console.log("Seeding the isolated browser with local static response fixtures");
@@ -95,6 +99,16 @@ try {
   await ctx.setOffline(true);
   await page.reload({waitUntil:"domcontentloaded"});
   assert.match(await page.title(),/InterviewOS/);
+  if(existsSync(new URL("assets/resume/build/pdf.min.mjs",web))) {
+    const fixtures=JSON.parse(execFileSync(process.env.PYTHON || "python",[fileURLToPath(new URL("../tests/resume_fixtures.py",import.meta.url))],{encoding:"utf8"}));
+    const result=await page.evaluate(async pdf=>{
+      const {parseLocalResume}=await import("./resume-local.js");
+      const file=new File([Uint8Array.from(atob(pdf),c=>c.charCodeAt(0))],"offline.pdf",{type:"application/pdf"});
+      return parseLocalResume(file);
+    },fixtures.pdf);
+    assert.ok(result.skills.includes("SQL"));
+    console.log("PASS selectable-text resume PDF parsed after a fresh offline navigation");
+  }
   await page.evaluate(async sid=>{
     const m=await import("./offline.js"),profile=m.offline.forOwner("first");
     const saved=await profile.get(sid);
