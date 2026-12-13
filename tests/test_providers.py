@@ -161,9 +161,64 @@ class ProviderTests(unittest.TestCase):
                 self.assertTrue(self.service.generate("a","s","f","followup",{})["available"])
                 url,body,headers=http.call_args.args
                 self.assertEqual(url,"http://localhost:11434/api/chat")
-                self.assertEqual(json.loads(body)["stream"],False)
+                payload=json.loads(body)
+                self.assertFalse(payload["stream"])
+                self.assertEqual(payload["format"]["required"],["question","skill"])
+                self.assertFalse(payload["format"]["additionalProperties"])
+                self.assertEqual(payload["options"]["temperature"],0)
+                self.assertEqual(payload["options"]["seed"],42)
                 self.assertNotIn("Authorization",headers)
         self.assertEqual(self.service.status("a")["usage"][0]["charged_tokens"],17)
+
+    def test_ollama_native_plan_count_and_bound_evaluation_keys(self):
+        self.assertEqual(providers._ollama_schema("questions",{"count":3})["properties"]["questions"]["minItems"],3)
+        data={"answers":[{"question_id":"qa","answer":"Use examples"},{"question_id":"qb","answer":"Measure first"}]}
+        review={"dimension_scores":dict.fromkeys(providers._DIMENSIONS,60),"feedback":"Add one measured result."}
+        response={"message":{"content":json.dumps({"feedback_by_id":{"qa":review,"qb":review},"summary":"Keep practising."})},
+                  "prompt_eval_count":75,"eval_count":52}
+        with patch.dict(os.environ,{"OLLAMA_MODEL":"fixture"}):
+            self.service.admit("a","s","local",2)
+            with patch.object(providers,"_http",return_value=(response,{})) as http:
+                result=self.service.generate("a","s","review","evaluation",data)
+                schema=json.loads(http.call_args.args[1])["format"]
+                keyed=schema["properties"]["feedback_by_id"]
+                self.assertEqual(keyed["required"],["qa","qb"])
+                dims=keyed["properties"]["qa"]["properties"]["dimension_scores"]
+                self.assertEqual(set(dims["required"]),set(providers._DIMENSIONS))
+        self.assertTrue(result["available"])
+        self.assertEqual([row["question_id"] for row in result["data"]["feedback"]],["qa","qb"])
+
+    def test_invalid_envelopes_and_responses_preserve_reported_metering(self):
+        fixtures=[
+            ("groq",{"choices":[],"usage":{"prompt_tokens":11,"completion_tokens":7}}),
+            ("gemini",{"candidates":[],"usageMetadata":{"promptTokenCount":11,"totalTokenCount":18}}),
+            ("ollama",{"message":{},"prompt_eval_count":11,"eval_count":7}),
+            ("ollama",{"message":{"content":'{"feedback_by_id":null}'},"prompt_eval_count":11,"eval_count":7}),
+        ]
+        for index,(provider,response) in enumerate(fixtures):
+            with self.subTest(provider=provider,case=index),patch.dict(os.environ,{"OLLAMA_MODEL":"fixture"}):
+                sid=f"case-{index}"
+                # Fresh model key per Ollama case keeps breakers independent.
+                if provider=="ollama":
+                    os.environ["OLLAMA_MODEL"]=sid
+                self.service.admit(sid,sid,provider,2)
+                with patch.object(providers,"_http",return_value=(response,{"x-ratelimit-limit-tokens":"1234"})):
+                    result=self.service.generate(sid,sid,"review","evaluation",{"answers":[{"question_id":"q","answer":"test"}]})
+                self.assertFalse(result["available"])
+                usage=self.service.status(sid)["usage"][0]
+                self.assertEqual((usage["input_tokens"],usage["output_tokens"],usage["charged_tokens"]),(11,7,18))
+
+    def test_failed_http_response_with_usage_keeps_only_metering(self):
+        from urllib.error import HTTPError
+        from urllib.request import OpenerDirector
+        body=io.BytesIO(b'{"error":{"message":"private-content"},"usage":{"prompt_tokens":17,"completion_tokens":8}}')
+        exc=HTTPError("https://api.groq.com/openai/v1/chat/completions",400,"bad response",{},body)
+        self.service.admit("a","s","groq",3)
+        with patch.object(OpenerDirector,"open",side_effect=exc):
+            result=self.service.generate("a","s","f","followup",{})
+        self.assertFalse(result["available"])
+        self.assertNotIn("private-content",str(result))
+        self.assertEqual(self.service.status("a")["usage"][0]["charged_tokens"],25)
 
     def test_gemini_adapter_explicit_model_and_usage(self):
         self.service.admit("a","s","gemini",3)
