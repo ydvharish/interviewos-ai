@@ -1,5 +1,5 @@
 // Release note: change RELEASE whenever a shell asset changes.
-const RELEASE = "2026-12-13.14";
+const RELEASE = "2026-12-13.15";
 const BASE = self.registration.scope;
 const PREFIX = "interviewos-shell:" + new URL(BASE).pathname + ":";
 const CACHE = PREFIX + RELEASE;
@@ -49,6 +49,11 @@ self.addEventListener("fetch",event => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(targetKey);
+    // Static hosts may redirect /index.html to /. A navigation cannot replay
+    // a cached response whose internal URL list contains that redirect.
+    if (hit && request.mode === "navigate" && hit.redirected) {
+      return new Response(hit.body, {status:hit.status, statusText:hit.statusText, headers:hit.headers});
+    }
     if(hit) return hit;
     return isPdfModule || isCmap ? optionalAsset(cache,targetKey,isPdfModule) : fetch(request);
   })());
