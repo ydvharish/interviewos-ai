@@ -17,6 +17,8 @@
 
 Camera/visibility warnings are displayed separately from practice scores. Ordinary head motion, camera loss and poor lighting can have many causes. Use these signals for practice feedback. A browser cannot establish that a person cheated.
 
+The bundled English decoder uses a dedicated same-origin worker. Its WebAssembly bindings require dynamic code generation inside that worker. The host restricts the exception to the shipped worker file. The application page retains its normal script policy.
+
 ## Operator guidance
 
 Keep provider and OAuth secrets in the application environment. Serve a non-loopback deployment over HTTPS using a maintained WSGI server, restrict the data directory to the service identity, and protect database backups. Set APP_ORIGIN to the public origin. Grant administration by immutable account IDs through ADMIN_USER_IDS. The dashboard checks authorization server-side. Limit reverse-proxy request sizes and avoid logging request bodies, tokens or callback query strings.

@@ -24,9 +24,9 @@ Select **Enable camera**, face forward comfortably and keep still for about a se
 | Other head rotation | Upward pitch or roll exceeds 25 degrees | 4 seconds |
 | Face out of view | Detector returns zero faces | 5 seconds |
 | More than one face | Detector returns two faces | 3 seconds |
-| Visible phone | EfficientDet repeatedly classifies a cell phone at confidence 0.55 or higher | 2 seconds |
+| Visible phone | EfficientDet repeatedly classifies a cell phone at confidence 0.45 or higher | 2 seconds |
 
-Phone classification runs at most about twice per second. Turning or looking down never supplies phone evidence. A device outside the camera's view cannot be detected. Classification errors are possible with small objects, dim lighting and occlusion. All thresholds are experimental. A single continuous observation produces one event, and gaps in sampling reset its duration.
+Phone classification runs at most about twice per second. Turning or looking down never supplies phone evidence. A device outside the camera's view cannot be detected. Classification errors are possible with small objects, dim lighting and occlusion. The classifier missed an isolated iPhone product photograph at multiple scales. All thresholds are experimental. A single continuous observation produces one event, and gaps in sampling reset its duration.
 
 The room shows model-loading and calibration progress. If the phone model is unavailable, face monitoring can continue. If face tracking fails, the candidate can retry calibration or continue with a preview and text. A frozen feed is reported separately from a detector result showing no face. Pausing monitoring stops event collection. Leaving the room releases the camera and its processing resources.
 
