@@ -1,6 +1,6 @@
 # Camera, voice and practice rules
 
-Choose monitoring during setup and grant device permissions in your browser. A camera preview can work even when the detection models are missing. The interview room reports separate states for the camera, face tracking and phone detection. A text interview works without camera or microphone access.
+Choose monitoring during setup and grant device permissions in your browser. A camera preview can work even when the detection models are missing. The interview room reports separate states for the camera, face tracking and phone detection. Every interview requires live camera and microphone access, including typed and device-only practice. If either input becomes unavailable, the room pauses and keeps the current draft.
 
 ## Install the camera models
 

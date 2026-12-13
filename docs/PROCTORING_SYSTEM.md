@@ -12,7 +12,8 @@ Candidates choose the monitoring settings before the interview. With monitoring 
 | Sustained head turn or downward tilt, absent face, multiple faces or visible phone | Eligible for one warning | Eligible for one warning |
 | Head roll, sound or speech activity during a monitored quiet interval | Advisory | Advisory |
 | A camera or microphone disconnects during the corresponding device operation | Device status or advisory | Device status or advisory |
-| The candidate declines device permission or skips calibration | Continue with text | Continue with text |
+| Camera or microphone access is unavailable | Block start or pause the room until both inputs are live | Same requirement |
+| The candidate skips face calibration | Browser checks remain available | Browser checks remain available |
 
 Entering fullscreen is optional. The room observes changes after entry. Switching tabs can trigger several browser events. The client groups linked visibility and fullscreen changes within 1.5 seconds. The session engine applies an eight-second cooldown across countable events. Returning to a tab alone doesn't count.
 
