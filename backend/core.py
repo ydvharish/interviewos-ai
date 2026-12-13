@@ -22,8 +22,8 @@ COUNTABLE = {"tab_hidden", "fullscreen_exit"}
 ADVISORY = {"focus_loss", "focus_lost", "face_absent", "multiple_faces", "head_turn", "head_pose",
             "low_light", "tracking_uncertain", "camera_disconnected", "microphone_disconnected"}
 # Eligible observations are debounced in the browser and bounded again on receipt.
-MONITORED_MIN_MS = {"tab_hidden":0, "fullscreen_exit":0, "focus_lost":0, "head_side":2500,
-                    "head_down":2500, "multiple_faces":2000, "face_absent":4000, "phone_detected":1200}
+MONITORED_MIN_MS = {"tab_hidden":0, "fullscreen_exit":0, "focus_lost":0, "head_side":2200,
+                    "head_down":2500, "multiple_faces":2000, "face_absent":4000, "phone_detected":350}
 CLOSED = {"completed", "terminated"}
 WEIGHTS = {"technical_correctness":40,"depth":25,"problem_solving":15,"relevance":10,"clarity":10}
 COOLDOWN_SECONDS = 8
@@ -391,7 +391,8 @@ def record_event(conn,owner_id,sid,payload):
         _active(row)
         config=json.loads(row["config"])
         if not config["proctoring"]: raise DomainError(409,"Monitoring is off for this interview.")
-        last=conn.execute("SELECT MAX(received_at) FROM proctoring_events WHERE session_id=? AND counted=1",(sid,)).fetchone()[0]
+        phone = config.get("monitoring_version") == 2 and kind == "phone_detected"
+        last=conn.execute("SELECT MAX(received_at) FROM proctoring_events WHERE session_id=? AND counted=1 AND (?=0 OR kind=?)",(sid,phone,kind)).fetchone()[0]
         eligible=kind in COUNTABLE and config["strict"]
         if config.get("monitoring_version")==2:
             eligible=kind in MONITORED_MIN_MS and (duration or 0)>=MONITORED_MIN_MS[kind]
