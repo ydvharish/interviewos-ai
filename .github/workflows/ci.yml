@@ -1,0 +1,21 @@
+name: Verify InterviewOS
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest -q
+      - run: node --test tests/*.test.mjs
+      - run: python scripts/test_devices_browser.py /usr/bin/google-chrome
+      - run: docker build -t interviewos:ci .
