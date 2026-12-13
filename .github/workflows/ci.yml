@@ -50,13 +50,26 @@ jobs:
           node scripts/test_offline_browser.mjs
           node scripts/test_pages_browser.mjs
           node scripts/test_resume_browser.mjs
-      - name: Load and exercise the pinned vision model
-        if: github.event_name == 'pull_request'
-        run: |
-          python scripts/install_vision.py
-          python scripts/test_vision_browser.py /usr/bin/google-chrome
-      - name: Exercise bundled English speech recognition
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+  models:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [speech, vision]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify bundled English speech recognition
+        if: matrix.model == 'speech'
         run: |
           python scripts/install_speech.py
           python scripts/test_local_speech_browser.py --browser /usr/bin/google-chrome
+      - name: Verify camera inference
+        if: matrix.model == 'vision'
+        run: |
+          python scripts/install_vision.py
+          python scripts/test_vision_browser.py /usr/bin/google-chrome
