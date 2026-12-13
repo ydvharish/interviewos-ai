@@ -17,7 +17,8 @@ const demo =
   location.hostname.endsWith(".github.io") ||
   document.querySelector('meta[name="interviewos-mode"]')?.content ===
     "device-only";
-const sourceUrl = "https://github.com/ydvharish/interviewos-ai";
+const sourceUrl =
+  "https://github.com/ydvharish/interviewos-ai/tree/feature/interviewos-ai-platform";
 function localSetupLink() {
   return anchor(
     "Local setup and source",
@@ -67,7 +68,7 @@ function anchor(text, href, cl = "btn", glyph = "") {
   return `<a class="${cl}" href="${esc(href)}">${glyph ? icon(glyph) : ""}${esc(text)}</a>`;
 }
 function btn(text, action, cl = "btn", glyph = "") {
-  if (demo && ["calibrate", "remote-voice"].includes(action)) return "";
+  if (demo && action === "remote-voice") return "";
   return `<button type="button" class="${cl}" data-action="${action}">${glyph ? icon(glyph) : ""}${esc(text)}</button>`;
 }
 function heading(label, title, description = "", action = "") {
@@ -287,7 +288,7 @@ async function dashboard(id) {
       [
         "auto",
         "doc",
-        demo ? "Role and skills" : "Resume interview",
+        "Resume interview",
         "Use your skills and target role to shape the questions.",
         "",
       ],
@@ -387,6 +388,76 @@ async function syncOutbox() {
   });
   return app.flushJob;
 }
+function localResumePanel() {
+  return `<div id="local-resume" class="wide stack">
+    <p class="muted">Read a resume on this device or enter skills below. Only the skills you confirm are saved with this interview.</p>
+    <div class="fieldrow">${field("Resume file", '<input id="local-resume-file" type="file" accept=".pdf,.docx,.txt"><small>Up to 4 MiB. PDFs need selectable text and can contain up to 25 pages.</small>')}
+    <button type="button" class="btn secondary" id="read-resume-file">Extract skills from file</button></div>
+    <details><summary>Paste resume text</summary><div class="stack">${field("Resume text", '<textarea id="local-resume-text" maxlength="96000" placeholder="Paste your skills and experience."></textarea>')}
+    <div><button type="button" class="btn secondary" id="read-resume-text">Extract skills from text</button></div></div></details>
+    <div id="resume-review" role="status" aria-live="polite"></div>
+  </div>`;
+}
+function bindLocalResume(form) {
+  const box = form.querySelector("#local-resume");
+  if (!box) return;
+  const status = box.querySelector("#resume-review");
+  const fields = form.elements;
+  let pending = false;
+  async function extract(source) {
+    if (pending) return;
+    const file = box.querySelector("#local-resume-file");
+    const paste = box.querySelector("#local-resume-text");
+    if (
+      (source === "file" && !file.files.length) ||
+      (source === "text" && !paste.value.trim())
+    ) {
+      status.className = "info";
+      status.textContent =
+        source === "file"
+          ? "Choose a resume file first."
+          : "Paste your resume text first.";
+      return;
+    }
+    pending = true;
+    const buttons = box.querySelectorAll("button");
+    const next = form.querySelector(".form-footer button");
+    buttons.forEach((b) => (b.disabled = true));
+    next.disabled = true;
+    status.className = "info";
+    status.textContent = "Reading the resume on this device…";
+    try {
+      const { parseResumeFile, parseResumeText } =
+        await import("./resume-local.js");
+      const profile =
+        source === "file"
+          ? await parseResumeFile(file.files[0])
+          : await parseResumeText(paste.value);
+      if (!box.isConnected) return;
+      const skills = profile.skills || [];
+      status.textContent = skills.length
+        ? `Extracted ${skills.length} skills. Review and edit the list below before continuing.`
+        : "No recognized skills found. Enter your skills below.";
+      if (skills.length) fields.skills.value = skills.join(", ");
+      if (profile.warnings?.length)
+        status.textContent += " " + profile.warnings.join(" ");
+      if (source === "text") paste.value = "";
+      else file.value = "";
+      fields.skills.focus();
+    } catch (e) {
+      status.className = "error";
+      status.textContent =
+        e.message ||
+        "The resume could not be read. Enter your skills manually.";
+    } finally {
+      pending = false;
+      buttons.forEach((b) => (b.disabled = false));
+      next.disabled = false;
+    }
+  }
+  box.querySelector("#read-resume-file").onclick = () => void extract("file");
+  box.querySelector("#read-resume-text").onclick = () => void extract("text");
+}
 function modeFields(form) {
   const m = form.elements.mode.value;
   $("#custom-fields").hidden = m === "auto";
@@ -395,6 +466,7 @@ function modeFields(form) {
   $("#strict-custom-field").hidden = m !== "custom";
   $("#consent-cloud").hidden = form.elements.provider_mode.value !== "cloud";
   const device = form.elements.provider_mode.value === "device";
+  $("#local-resume").hidden = !device;
   const strictCustom = m === "custom" && form.elements.strict_custom.checked;
   form.elements.followups.disabled = device || strictCustom;
   if (form.elements.followups.disabled) form.elements.followups.checked = false;
@@ -465,11 +537,12 @@ async function setup(mode, id) {
  ${field("Duration in minutes", `<input type="number" name="duration_minutes" required min="1" max="120" value="${esc(current.duration_minutes || 30)}">`)}
  </div>
  <div id="resume-fields" class="form-block"><h3>Role and resume</h3><div class="formgrid">
- ${app.user ? field("Saved resume", `<select name="resume_id"><option value="">Use my skills below</option>${resumes.map((r) => `<option value="${esc(r.id)}" ${r.id === current.resume_id ? "selected" : ""}>${esc(r.filename)}</option>`).join("")}</select><small><a class="link" href="#resumes">Manage resumes</a></small>`) : `<div class="info wide">Enter your skills for device-only practice.${demo ? "" : " " + anchor("Sign in to upload a resume", "#login", "link")}</div>`}
+ ${app.user ? field("Saved resume", `<select name="resume_id"><option value="">Use my skills below</option>${resumes.map((r) => `<option value="${esc(r.id)}" ${r.id === current.resume_id ? "selected" : ""}>${esc(r.filename)}</option>`).join("")}</select><small><a class="link" href="#resumes">Manage resumes</a></small>`) : ""}
+ ${localResumePanel()}
  ${field("Confirmed skills", `<input name="skills" value="${esc((current.skills || []).join(", "))}" maxlength="500" placeholder="Python, SQL, Docker"><small>Separate skills with commas.</small>`)}
  ${field("Job description (optional)", `<textarea name="job_description" maxlength="6000" placeholder="Paste the responsibilities you want to practise.">${esc(current.job_description || "")}</textarea>`, true)}
  </div></div>
- <div id="custom-fields" class="form-block"><h3>Your questions</h3>${field("One question per line", `<textarea name="custom_questions" maxlength="40000" rows="5" placeholder="How would you investigate a slow SQL query?">${esc(bank.map((q) => (typeof q === "string" ? q : q.text)).join("\n"))}</textarea><small>Use the question library to save, import, reorder and reuse questions.</small>`)}
+ <div id="custom-fields" class="form-block"><h3>Your questions</h3>${field("One question per line", `<textarea name="custom_questions" maxlength="40000" rows="5" placeholder="How would you investigate a slow SQL query?">${esc(bank.map((q) => (typeof q === "string" ? q : q.text)).join("\n"))}</textarea><small>${demo ? "Paste your questions in the order you want to practise." : "Use the question library to save, import, reorder and reuse questions."}</small>`)}
  <div class="formgrid" style="margin-top:12px"><div id="strict-custom-field">${checked("Strict custom mode · keep exact questions and order", "strict_custom", current.strict_custom !== false)}</div><div id="ratio-field">${field("Custom share (%)", `<input type="number" min="1" max="99" name="custom_percent" value="${esc(current.custom_percent || 50)}">`)}</div></div></div>
  <div class="form-block"><h3>Practice settings</h3><div class="formgrid">
  ${field(
@@ -504,6 +577,7 @@ async function setup(mode, id) {
  <div class="wide" id="consent-cloud">${checked("Send selected skills, job context and submitted answers to the configured cloud AI provider for question generation and feedback.", "cloud_consent", false)}${checked("Also allow the configured secondary provider if the primary service fails.", "secondary_consent", false)}</div>
  </div></div><div class="form-status" role="alert"></div><div class="form-footer"><button class="btn">Continue to device check ${icon("arrow")}</button></div></form>`;
   const form = $("#setupform");
+  bindLocalResume(form);
   modeFields(form);
   form.addEventListener("change", (e) => {
     modeFields(form);
@@ -650,8 +724,16 @@ async function deviceAction(action, button) {
   try {
     switch (action) {
       case "camera":
+        if (d.stream) {
+          d.stopCamera();
+          app.camera = null;
+          button.textContent = "Enable camera";
+          deviceStatus("Camera and face tracking are off.");
+          break;
+        }
         await d.startCamera($("#preview"));
         app.camera = d.stream;
+        button.textContent = "Turn camera off";
         deviceStatus("Camera preview is active on this device.");
         break;
       case "calibrate":
@@ -673,8 +755,14 @@ async function deviceAction(action, button) {
         break;
     }
   } catch (e) {
-    deviceStatus(e.message);
-    notify(e.message);
+    const message =
+      demo &&
+      action === "calibrate" &&
+      /assets|module|wasm|fetch/i.test(e.message)
+        ? "The face model is unavailable right now. Keep the local preview, or continue with text."
+        : e.message;
+    deviceStatus(message);
+    notify(message);
   } finally {
     button.disabled = false;
   }
@@ -738,7 +826,7 @@ async function room(id, local, view) {
  <div class="actions">${btn("Submit answer", "submit", "btn", "arrow")}${btn("Skip question", "skip", "ghost")}${btn("Pause", "pause", "ghost")}</div>`
  }
  <div id="room-status" role="status"></div></div>
- <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera", "camera", "btn secondary tiny", "camera")}${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera active on this device" : "Camera optional · video stays local"}</small><div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${cfg.proctoring ? (cfg.strict ? "Five countable browser events end strict practice. Camera observations are advisory." : "Monitoring is enabled. Camera observations are advisory.") : "Session monitoring is off."}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
+ <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn(app.camera ? "Turn camera off" : "Enable camera", "camera", "btn secondary tiny", "camera")}${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera active on this device" : "Camera optional · video stays local"}</small><div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${cfg.proctoring ? (cfg.strict ? "Five countable browser events end strict practice. Camera observations are advisory." : "Monitoring is enabled. Camera observations are advisory.") : "Session monitoring is off."}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
   const d = getDevices();
   try {
     if (paused || !cfg.proctoring) d.stopMonitoring();
@@ -1254,7 +1342,7 @@ function privacy(which) {
         policy ? "Preferences" : "Interview studio",
         policy ? "Privacy and consent" : "How it works",
       ) +
-      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Optional devices</h3><p>Camera previews stay in your browser. Strict practice counts browser-policy events and ends at five warnings. Camera preview is optional. No camera frames or audio are uploaded.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, resume uploads, configurable AI providers and optional face tracking.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
+      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Optional devices</h3><p>Camera previews and optional face tracking run in your browser. Enable the camera, then calibrate your neutral head pose if you want advisory observations. Strict practice counts browser-policy events and ends at five warnings. Camera preview is optional. No camera frames or audio are uploaded.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, saved resume profiles and configurable AI providers.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
     return;
   }
   if (which === "guide" || which === "features") {
@@ -1387,7 +1475,7 @@ async function route(keepDevices = false) {
         heading(
           "Device-only demo",
           "Available in the full application",
-          "Run InterviewOS locally for accounts, resume uploads and AI integrations.",
+          "Run InterviewOS locally for accounts, saved resume profiles and AI integrations.",
         ) +
         localSetupLink() +
         anchor("Practice on this device", "#setup", "btn");
