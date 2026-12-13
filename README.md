@@ -20,7 +20,7 @@ Use Python 3.13 or 3.14:
 ```sh
 git clone --branch feature/interviewos-ai-platform https://github.com/ydvharish/interviewos-ai.git
 cd interviewos-ai
-python -m pip install -r requirements.txt
+python -m pip install -c requirements.lock -r requirements.txt
 python -m backend.app
 ```
 
