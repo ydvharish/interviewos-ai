@@ -8,8 +8,8 @@ const COUNTABLE = new Set(["tab_hidden","fullscreen_exit"]);
 const ADVISORY = new Set(["face_absent","multiple_faces","head_turn","head_pose","focus_loss","focus_lost",
   "low_light","tracking_uncertain","camera_disconnected","microphone_disconnected"]);
 const warningMinMs = new Map(Object.entries({
-  tab_hidden:0, fullscreen_exit:0, focus_lost:0, head_side:2500, head_down:2500,
-  multiple_faces:2000, face_absent:4000, phone_detected:1200
+  tab_hidden:0, fullscreen_exit:0, focus_lost:0, head_side:2200, head_down:2500,
+  multiple_faces:2000, face_absent:4000, phone_detected:350
 }));
 const DAY = 86400;
 const now = () => Math.floor(Date.now() / 1000);
@@ -176,7 +176,8 @@ export function applyEvent(s,payload,stamp = now()) {
     return s;
   }
   if (s.status !== "active" || !s.config.proctoring) return s;
-  const previous = s.events.findLast(e => e.countable);
+  const phone = s.config.monitoring_version === 2 && kind === 'phone_detected';
+  const previous = s.events.findLast(e => e.countable && (!phone || e.kind === kind));
   const minimum = warningMinMs.get(kind);
   const eligible = s.config.monitoring_version === 2
     ? minimum !== undefined && (Number.isFinite(payload.duration_ms) ? payload.duration_ms : 0) >= minimum

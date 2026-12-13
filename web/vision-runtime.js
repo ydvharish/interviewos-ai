@@ -43,8 +43,8 @@ export async function createCameraTracker(wantPhone) {
       const faceResult=face.detectForVideo(frame,at);
       const result={count:faceResult.faceLandmarks.length,
         pose:orientation(faceResult.facialTransformationMatrixes[0]?.data)};
-      // Independent object classifications, at most twice per second.
-      if (checkPhone && phone && at-lastPhone>=450) {
+      // Space out object inference while leaving time for confirmation within two seconds.
+      if (checkPhone && phone && at-lastPhone>=300) {
         lastPhone=at;
         try {result.phone=phoneVisible(phone.detectForVideo(frame,at));}
         catch {phone.close();phone=null;result.phoneUnavailable=true;this.phoneReady=false;}

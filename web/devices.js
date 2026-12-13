@@ -294,7 +294,7 @@ export class InterviewDevices {
       // Slow inference automatically lowers capture rate. Only one frame is in flight.
       if (revision === this.cameraVersion) {
         const elapsed = performance.now() - started;
-        this.frameTimer = setTimeout(() => this.watchFrames(revision), Math.max(120,Math.min(500,elapsed*2)));
+        this.frameTimer = setTimeout(() => this.watchFrames(revision), Math.max(100,Math.min(220,elapsed)));
       }
     } catch {
       if (revision === this.cameraVersion) {

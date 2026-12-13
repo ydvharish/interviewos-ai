@@ -17,7 +17,7 @@ export const delta = (a, b) => ((a - b + 540) % 360) - 180;
 
 export class PoseMonitor {
   constructor(options = {}) {
-    this.limits = {yaw:30, pitch:25, roll:25, poseMs:4000, absentMs:5000, multiMs:3000, ...options};
+    this.limits = {yaw:30, pitch:25, roll:25, poseMs:4000, sideMs:options.poseMs ?? 2200, absentMs:5000, multiMs:3000, ...options};
     this.neutral = null;
     this.reset();
   }
@@ -54,7 +54,7 @@ export class PoseMonitor {
         if (relative.pitch>this.limits.pitch) kind='head_down';
         else if (Math.abs(relative.yaw)>this.limits.yaw) kind='head_side';
         else kind='head_pose';
-        minimum = this.limits.poseMs;
+        minimum = kind === 'head_side' ? this.limits.sideMs : this.limits.poseMs;
       }
     }
     if (count !== 1 || !pose) this.previous = null;
@@ -70,13 +70,18 @@ export class PoseMonitor {
 }
 
 export class PhoneMonitor {
-  constructor(minimumMs=2000) {this.minimumMs=minimumMs;this.reset();}
-  reset() {this.since=null;this.last=null;this.fired=false;}
+  constructor(minimumMs=350) {this.minimumMs=minimumMs;this.reset();}
+  reset() {this.since=null;this.last=null;this.fired=false;this.missed=false;}
   update(visible,now) {
     // Undefined is an interleaved face-only frame, not a negative object result.
     if (typeof visible!=='boolean') return null;
-    if (!visible) {this.reset();return null;}
-    if (this.last===null || now-this.last>1200) this.reset();
+    if (this.last !== null && now-this.last > 1000) this.reset();
+    if (!visible) {
+      if (this.missed) this.reset();
+      this.missed = true;
+      return null;
+    }
+    this.missed = false;
     this.last=now;
     if (this.since===null) this.since=now;
     if (this.fired || now-this.since<this.minimumMs) return null;

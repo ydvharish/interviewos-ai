@@ -1397,6 +1397,9 @@ async function deviceAction(action, button) {
         if (d.requiredInputsReady()) {
           reconnectRequired = false;
           deviceStatus("Camera and microphone are active.");
+          if (app.route === "devices" && app.config?.proctoring && app.config.monitoring_version === 2 && !d.calibrating && !d.worker && !d.detector) {
+            void d.calibrate().catch(() => {}); // Warm the models and establish a baseline before the first question.
+          }
           if (app.route === "room") await route(true);
         }
         break;
@@ -1695,6 +1698,8 @@ function logEvent(kind, eventId, details = {}) {
         ? { duration_ms: Math.round(details.duration_ms) }
         : {}),
     };
+  const cameraPrompt = s.config.monitoring_version === 2 && (kind === "phone_detected" || kind === "head_side");
+  if (cameraPrompt) notify(kind === "phone_detected" ? "Possible phone detected. Move it out of camera view." : "Your head is turned to the side. Look back toward the camera.");
   warningChain = warningChain
     .catch(() => {})
     .then(async () => {
@@ -1728,7 +1733,7 @@ function logEvent(kind, eventId, details = {}) {
           go(
             `report/${local ? "device" : "account"}/${encodeURIComponent(s.id)}`,
           );
-        } else if (next.warning_count > previousWarningCount)
+        } else if (next.warning_count > previousWarningCount && (!cameraPrompt || (next.config?.strict && next.warning_count === 4)))
           notify(
             next.config?.strict && next.warning_count === 4
               ? "Final warning. One more countable event ends this practice."
