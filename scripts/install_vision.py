@@ -16,6 +16,9 @@ REGISTRY = "https://registry.npmjs.org/@mediapipe/tasks-vision"
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/face_landmarker/"
              "face_landmarker/float16/1/face_landmarker.task")
 MODEL_HASH = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+PHONE_URL = ("https://storage.googleapis.com/mediapipe-models/object_detector/"
+             "efficientdet_lite0/int8/1/efficientdet_lite0.tflite")
+PHONE_HASH = "0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb"
 DEFAULT_DEST = Path(__file__).resolve().parents[1] / "web" / "assets" / "vision"
 REQUIRED = ("vision_bundle.mjs", "wasm/vision_wasm_internal.js",
             "wasm/vision_wasm_internal.wasm", "wasm/vision_wasm_nosimd_internal.js",
@@ -39,6 +42,9 @@ def install(destination):
     model = download(MODEL_URL, 4_000_000)
     if hashlib.sha256(model).hexdigest() != MODEL_HASH:
         raise ValueError("Model integrity verification failed")
+    phone = download(PHONE_URL, 5_000_000)
+    if len(phone) != 4_602_795 or hashlib.sha256(phone).hexdigest() != PHONE_HASH:
+        raise ValueError("EfficientDet-Lite0 object model integrity verification failed")
     with tempfile.TemporaryDirectory() as temporary:
         stage = Path(temporary)
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as package:
@@ -53,9 +59,11 @@ def install(destination):
                 with package.extractfile(member) as source, path.open("wb") as writer:
                     shutil.copyfileobj(source, writer)
         (stage / "face_landmarker.task").write_bytes(model)
+        (stage / "efficientdet_lite0_int8.tflite").write_bytes(phone)
         (stage / "versions.json").write_text(json.dumps({
             "sdk": VERSION, "sdk_integrity": metadata["dist"]["integrity"], "model": MODEL_URL,
-            "model_sha256": MODEL_HASH, "sdk_license": metadata.get("license")
+            "model_sha256": MODEL_HASH, "phone_model": PHONE_URL,
+            "phone_sha256": PHONE_HASH, "sdk_license": metadata.get("license")
         }, indent=2), encoding="utf-8")
         shutil.copytree(stage, destination, dirs_exist_ok=True)
     print(f"Installed verified vision assets in {destination}")

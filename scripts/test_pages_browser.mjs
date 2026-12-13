@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {verifySpokenInterview} from "./verify_spoken_interview.mjs";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -15,6 +16,10 @@ const allowed = new Set([
   "style.css",
   "app.js",
   "devices.js",
+  "handsfree.js",
+  "local-speech.js",
+  "speech-observer.js",
+  "speech-frames.js",
   "offline.js",
   "report.js",
   "resume-local.js",
@@ -213,6 +218,7 @@ try {
     .waitFor();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("heading", { name: "Device storage" }).waitFor();
+  await verifySpokenInterview(page,url);
   assert(!requests.some((r) => new URL(r).pathname.includes("/api/")));
   assert.deepEqual(failures, []);
   console.log(

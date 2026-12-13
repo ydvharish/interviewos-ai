@@ -11,6 +11,7 @@ const { chromium } = require(process.env.UI_PW || "playwright");
 const root = fileURLToPath(new URL("../", import.meta.url));
 const tmp = await mkdtemp(join(tmpdir(), "interviewos-ui-"));
 const inProcess = process.env.UI_IN_PROCESS === "1";
+const usernameHost = inProcess && process.env.UI_USERNAME === "1";
 const child = spawn(
   process.env.PYTHON || "python",
   inProcess
@@ -24,7 +25,8 @@ const child = spawn(
     cwd: root,
     env: {
       ...process.env,
-      APP_ORIGIN: "",
+      APP_ORIGIN: usernameHost ? "https://workspace.example.test" : "",
+      INTERVIEWOS_PUBLIC_USERNAMES: usernameHost ? "1" : "0",
       COOKIE_SECURE: "0",
       AI_CLOUD_ENABLED: "0",
       INTERVIEWOS_DB: join(tmp, "test.sqlite3"),
@@ -57,7 +59,7 @@ try {
       if (process.env.UI_DEBUG) process.stderr.write(chunk);
     });
   });
-  const base = `http://127.0.0.1:${port}/`;
+  const base = usernameHost ? "https://workspace.example.test/" : `http://127.0.0.1:${port}/`;
   browser = await chromium.launch({
     headless: true,
     ...(process.env.UI_BROWSER
@@ -167,9 +169,21 @@ try {
   );
   await path("register");
   await page.getByLabel("Your name").fill("Practice Tester");
-  await page.getByLabel("Email", { exact: true }).fill("practice@example.test");
+  const account = usernameHost ? "practice-tester" : "practice@example.test";
+  if (usernameHost) {
+    assert.equal(await page.locator("input[type=email]").count(), 0);
+    await page.locator("[name=username]").fill(account);
+  } else await page.getByLabel("Email", { exact: true }).fill(account);
   await page.getByLabel(/^Password/).fill("test-only-password-427");
   await click("Create account");
+  await heading("Welcome back, Practice.").waitFor();
+  await path("settings");
+  await click("Sign out");
+  await heading("Practice dashboard").waitFor();
+  await path("login");
+  await page.getByLabel("Username or email").fill(account);
+  await page.getByLabel("Password", {exact:true}).fill("test-only-password-427");
+  await click("Sign in");
   await heading("Welcome back, Practice.").waitFor();
   await path("resumes");
   await page.locator("input[type=file]").setInputFiles({
