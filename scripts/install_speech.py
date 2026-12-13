@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import zipfile
@@ -90,6 +91,7 @@ def install(dest):
                         (stage/name).write_bytes(source.read())
         if not any((stage/name).is_file() for name in ("LICENSE","LICENSE.txt")):
             (stage/"LICENSE.txt").write_bytes(fetch("https://www.apache.org/licenses/LICENSE-2.0.txt",25_000))
+        subprocess.run(['node',str(Path(__file__).with_name('package_speech_worker.cjs')),str(stage)],check=True)
         archive=stage/"english-0.15.tar.gz"
         package_model(model_bytes(),archive)
         manifest={"sdk":"vosk-browser","sdk_version":VERSION,"sdk_integrity":digest,

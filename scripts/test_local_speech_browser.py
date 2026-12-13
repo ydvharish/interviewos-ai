@@ -49,7 +49,7 @@ try {
 
 
 def verify_recognition(browser, fixture):
-    allowed={"/local-speech.js":"local-speech.js","/assets/speech/vosk.js":"assets/speech/vosk.js",
+    allowed={"/assets/speech/vosk-worker.js":"assets/speech/vosk-worker.js","/local-speech.js":"local-speech.js","/assets/speech/vosk.js":"assets/speech/vosk.js",
              "/assets/speech/manifest.json":"assets/speech/manifest.json",
              "/assets/speech/english-0.15.tar.gz":"assets/speech/english-0.15.tar.gz"}
     event=threading.Event()
@@ -75,7 +75,8 @@ def verify_recognition(browser, fixture):
             self.send_response(200)
             self.send_header("Content-Type",mime)
             self.send_header("Content-Length",str(len(data)))
-            self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'")
+            policy = ("default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self' data:; worker-src 'none'" if path=="/assets/speech/vosk-worker.js" else "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'")
+            self.send_header("Content-Security-Policy",policy)
             self.end_headers()
             self.wfile.write(data)
         def do_POST(self):

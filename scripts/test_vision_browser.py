@@ -20,7 +20,7 @@ else:
 # https://commons.wikimedia.org/wiki/File:IPhone_4_-_front.jpg
 PHONE_PHOTO = "https://upload.wikimedia.org/wikipedia/commons/9/95/IPhone_4_-_front.jpg"
 # COCO validation photograph 168974 has a person and a labeled phone in view.
-HELD_PHONE = "https://images.cocodataset.org/val2017/000000168974.jpg"
+HELD_PHONE = "https://s3.amazonaws.com/images.cocodataset.org/val2017/000000168974.jpg"
 
 PAGE = b"""<!doctype html><meta charset="utf-8"><title>Local vision test</title>
 <canvas width="256" height="256"></canvas><script type="module" src="/check.js"></script>"""
