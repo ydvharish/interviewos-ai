@@ -56,7 +56,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store" if self.is_api else "no-cache")
         self.send_header("Referrer-Policy","same-origin")
         self.send_header("Permissions-Policy","camera=(self), microphone=(self), geolocation=()")
-        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+        if urlsplit(self.path).path == "/assets/speech/vosk-worker.js" and status == 200:
+            # Emscripten's generated decoder bindings compile functions inside this static worker.
+            self.send_header("Content-Security-Policy","default-src 'none'; script-src 'self' 'unsafe-eval'; connect-src 'self' data:; worker-src 'none'")
+        else:
+            self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
         for key,val in self.extra_headers:
             self.send_header(key,val)
         self.end_headers()
