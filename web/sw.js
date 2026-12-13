@@ -1,10 +1,10 @@
 // Release note: change RELEASE whenever a shell asset changes.
-const RELEASE = "2026-12-13.5";
+const RELEASE = "2026-12-13.6";
 const BASE = self.registration.scope;
 const PREFIX = "interviewos-shell:" + new URL(BASE).pathname + ":";
 const CACHE = PREFIX + RELEASE;
 const url = name => new URL(name,BASE).href;
-const SHELL = new Set(["index.html","style.css","app.js","offline.js","practice-bank.js","report.js",
+const SHELL = new Set(["index.html","style.css","app.js","offline.js","practice-bank.js","languages.js","language-bank.json","report.js",
   "devices.js","pose.js","vision-runtime.js","vision-worker.js","resume-local.js"].map(url));
 const pdfModules = ["pdf.min.mjs","pdf.worker.min.mjs"].map(name=>url("assets/resume/build/"+name));
 const cmapPrefix = url("assets/resume/cmaps/");

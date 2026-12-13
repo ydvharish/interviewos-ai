@@ -1,5 +1,7 @@
 import {bankQuestions} from "./practice-bank.js";
 
+import {localizedQuestions, resolveLanguage, sessionLanguages, translateQuestions} from "./languages.js";
+
 const GUEST = "guest";
 const ACTIVE = new Set(["active","paused"]);
 const COUNTABLE = new Set(["tab_hidden","fullscreen_exit"]);
@@ -77,7 +79,7 @@ function randomize(items) {
   }
   return result;
 }
-export function prepareSession(input = {}, stamp = now()) {
+export function prepareSession(input = {}, stamp = now(), translateMissing = false) {
   const mode = ({automatic:"auto",resume:"auto"})[input.mode] || input.mode || "auto";
   const difficulty = String(input.difficulty || "intermediate").toLowerCase();
   if (!["custom","auto","hybrid"].includes(mode)) fail("Unknown interview mode.");
@@ -88,7 +90,10 @@ export function prepareSession(input = {}, stamp = now()) {
   if (new Set(custom.map(q => normalized(q.text))).size !== custom.length) fail("Remove duplicate custom questions.");
   const count = integer(input.max_questions ?? (mode === "custom" ? Math.min(10,custom.length) : 5),1,50,"Question count");
   const percent = integer(input.custom_percent ?? 50,0,100,"Custom percentage");
+  if (input.languages !== undefined && (!Array.isArray(input.languages) || !input.languages.length || input.languages.length > 25)) fail("Choose between one and 25 languages.");
+  const languages = [...new Set(sessionLanguages(input).map(resolveLanguage))];
   const config = {
+    languages,
     mode,difficulty, max_questions:count, custom_percent:percent, category:String(input.category || "technical"),
     title:String(input.title || "Offline practice").slice(0,160),role:String(input.role || "").slice(0,160),
     strict:input.strict === true, strict_custom:input.strict_custom !== false, proctoring:input.proctoring === true,
@@ -100,7 +105,8 @@ export function prepareSession(input = {}, stamp = now()) {
   const ordered = ["random","randomized","shuffle"].includes(input.ordering) ? randomize(custom) : custom;
   const chosen = ordered.slice(0,required);
   const used = new Set(chosen.map(q => normalized(q.text)));
-  const auto = bankQuestions(config).filter(q => !used.has(normalized(q.text))).slice(0,count-required);
+  const english = bankQuestions(config).filter(q => !used.has(normalized(q.text)));
+  const auto = localizedQuestions(config, english, count-required, translateMissing).filter(q => !used.has(normalized(q.text))).slice(0,count-required);
   if (auto.length !== count-required) fail("The offline bank has " + auto.length + " matching questions. Reduce the question count or add more confirmed skills.");
   let selected = [...chosen,...auto];
   if (mode === "hybrid" && input.ordering === "interleaved") {
@@ -111,7 +117,7 @@ export function prepareSession(input = {}, stamp = now()) {
       else selected.push(auto[a++]);
     }
   } else if (mode === "hybrid" && ["random","randomized","shuffle"].includes(input.ordering)) selected = randomize(selected);
-  const questions = selected.map((q,i) => ({...q,id:"q"+(i+1),answer:null,skipped:false}));
+  const questions = selected.map((q,i) => ({...q,language:q.language || languages[i % languages.length],id:"q"+(i+1),answer:null,skipped:false}));
   return {id:"local-"+unique(),status:"active",config,questions,current_question_id:questions[0].id,
     warning_count:0,events:[],created_at:stamp,updated_at:stamp,deadline:stamp+config.duration_minutes*60,
     source:"offline",evaluation_state:"not_started",termination_reason:null};
@@ -202,8 +208,9 @@ function scope(owner) {
   }
   return {
     forOwner:scope,
-    create(config) {
-      const session = prepareSession(config);
+    async create(config) {
+      const session = prepareSession(config, now(), true);
+      await translateQuestions(session.questions);
       return transaction(["sessions"],"readwrite",(tx,req,done) => {
         const store = tx.objectStore("sessions");
         req(store.index("owner").getAll(owner),existing => {

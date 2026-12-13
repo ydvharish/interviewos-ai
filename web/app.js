@@ -11,6 +11,8 @@ import {
 } from "./offline.js";
 import { downloadReport, downloadTranscript } from "./report.js";
 
+import {choices, hasBank, languageName, resolveLanguage, sessionLanguages, voiceLocale} from "./languages.js";
+
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const main = $("#main");
 const demo =
@@ -475,6 +477,80 @@ function modeFields(form) {
     form.elements.secondary_consent.checked = false;
   }
 }
+function bindLanguages(form, initial) {
+  const mode = form.elements.language_mode;
+  const rows = form.querySelector("#language-rows");
+  const add = form.querySelector("#add-language");
+  const help = form.querySelector("#language-help");
+  const label = code => choices.includes(code) ? code : "other";
+  let selected = [...initial];
+  const options = [...choices.map(code => [code,languageName(code)]), ["other","Other language…"]];
+  mode.value = initial.length > 1 ? "multi" : "single";
+
+  function readRows() {
+    return [...rows.children].map(row => {
+      const code = row.querySelector("select").value;
+      return code === "other" ? row.querySelector("input").value.trim() : code;
+    });
+  }
+
+  function describe() {
+    let extra = false;
+    try { extra = readRows().some(code => !hasBank(resolveLanguage(code))); } catch { extra = true; }
+    help.textContent = (mode.value === "multi" ? "Generated questions rotate through your languages. You can answer in any of them or mix them. " : "") +
+      "Custom questions keep their original wording." +
+      (extra ? " For other languages, use your own questions, a configured AI interviewer, or on-device translation when supported by your browser. A browser language pack may need a download." : "");
+  }
+
+  function render() {
+    const multi = mode.value === "multi";
+    const active = multi ? selected : selected.slice(0,1);
+    rows.innerHTML = active.map((code,i) => {
+      const select = '<select aria-label="Interview language ' + (i+1) + '">' + values(options,label(code)) + '</select>';
+      const custom = '<input aria-label="Language code ' + (i+1) + '" placeholder="Language code, e.g. fr-CA" maxlength="35" value="' + esc(label(code) === "other" ? code : "") + '"' + (label(code) === "other" ? " required" : " hidden disabled") + '>';
+      return '<div class="stack">' + field(multi ? "Language " + (i+1) : "Interview language",select) + custom +
+        (multi && active.length > 2 ? '<button type="button" class="ghost tiny" data-remove="' + i + '">Remove language ' + (i+1) + '</button>' : "") + '</div>';
+    }).join("");
+    add.hidden = !multi || active.length >= 25;
+    describe();
+  }
+
+  mode.addEventListener("change", () => {
+    const active = readRows();
+    selected = active.length === 1 ? [...active,...selected.slice(1)] : active;
+    if (mode.value === "multi" && selected.length === 1) selected.push(selected[0] === "hi" ? "en" : "hi");
+    render();
+  });
+  rows.addEventListener("change", event => {
+    if (event.target.tagName === "SELECT") {
+      const input = event.target.closest(".stack").querySelector("input");
+      input.hidden = input.disabled = event.target.value !== "other";
+      input.required = !input.disabled;
+      if (input.required) input.focus();
+    }
+    describe();
+  });
+  add.addEventListener("click", () => {
+    selected = readRows();
+    selected.push(choices.find(code => !selected.includes(code)) || "");
+    render();
+    rows.lastElementChild.querySelector("select").focus();
+  });
+  rows.addEventListener("click", event => {
+    const remove = event.target.closest("[data-remove]");
+    if (!remove) return;
+    selected = readRows();
+    selected.splice(Number(remove.dataset.remove),1);
+    render();
+  });
+  render();
+  return () => {
+    const result = readRows().map(resolveLanguage);
+    if (new Set(result).size !== result.length) throw Error("Choose a different language for each selection.");
+    return result;
+  };
+}
+
 async function setup(mode, id) {
   let resumes = [];
   if (app.user) {
@@ -536,6 +612,11 @@ async function setup(mode, id) {
  ${field("Maximum questions", `<input type="number" name="max_questions" required min="1" max="25" value="${esc(current.max_questions || 10)}">`)}
  ${field("Duration in minutes", `<input type="number" name="duration_minutes" required min="1" max="120" value="${esc(current.duration_minutes || 30)}">`)}
  </div>
+ <div class="form-block"><h3>Interview languages</h3>
+ ${field("Language mode", '<select name="language_mode"><option value="single">Single language</option><option value="multi">Multiple languages</option></select>')}
+ <div class="formgrid" id="language-rows"></div>
+ <button type="button" id="add-language" class="btn secondary tiny" hidden>Add another language</button>
+ <p class="help" id="language-help" aria-live="polite"></p></div>
  <div id="resume-fields" class="form-block"><h3>Role and resume</h3><div class="formgrid">
  ${app.user ? field("Saved resume", `<select name="resume_id"><option value="">Use my skills below</option>${resumes.map((r) => `<option value="${esc(r.id)}" ${r.id === current.resume_id ? "selected" : ""}>${esc(r.filename)}</option>`).join("")}</select><small><a class="link" href="#resumes">Manage resumes</a></small>`) : ""}
  ${localResumePanel()}
@@ -577,6 +658,7 @@ async function setup(mode, id) {
  <div class="wide" id="consent-cloud">${checked("Send selected skills, job context and submitted answers to the configured cloud AI provider for question generation and feedback.", "cloud_consent", false)}${checked("Also allow the configured secondary provider if the primary service fails.", "secondary_consent", false)}</div>
  </div></div><div class="form-status" role="alert"></div><div class="form-footer"><button class="btn">Continue to device check ${icon("arrow")}</button></div></form>`;
   const form = $("#setupform");
+  const readLanguages = bindLanguages(form, sessionLanguages(current));
   bindLocalResume(form);
   modeFields(form);
   form.addEventListener("change", (e) => {
@@ -623,6 +705,7 @@ async function setup(mode, id) {
         mode,
         experience: v.experience,
         difficulty: v.difficulty,
+        languages: readLanguages(),
         category: v.category,
         max_questions: Number(v.max_questions),
         duration_minutes: Number(v.duration_minutes),
@@ -695,7 +778,7 @@ function deviceView() {
       "Camera, microphone and speech are optional. You can complete the interview by typing.",
     ) +
     `<div class="split"><section class="panel stack"><h2>Check your setup</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera", "camera", "btn secondary", "camera")}${btn("Calibrate head pose", "calibrate", "btn secondary")}${btn("Check microphone", "testmic", "btn secondary", "record")}${btn("Test speaker", "speaker", "btn secondary", "volume")}</div><p id="device-status" role="status" class="info">No camera or microphone access requested.</p><div class="availability"><strong>Network</strong> · ${navigator.onLine ? "Online" : "Offline"} &nbsp; <strong>Fullscreen</strong> · ${document.fullscreenEnabled ? "Available" : "Unavailable"}</div></section>
- <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes</p><p class="muted">${config.proctoring ? "Browser visibility changes and fullscreen exits are logged. Camera signals stay advisory." : "Monitoring is off. You can practise without the camera."} ${config.strict ? "Five countable browser warnings end this practice and preserve submitted answers." : ""}</p><p class="help">Camera frames stay in this browser. Microphone checks only measure local audio level. Typing is always available.</p><div id="start-status" role="alert"></div>${btn("Begin interview", "begin", "btn", "play")}${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
+ <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes<br>Interview languages: ${esc(sessionLanguages(config).map(languageName).join(", "))}</p><p class="muted">${config.proctoring ? "Browser visibility changes and fullscreen exits are logged. Camera signals stay advisory." : "Monitoring is off. You can practise without the camera."} ${config.strict ? "Five countable browser warnings end this practice and preserve submitted answers." : ""}</p><p class="help">Camera frames stay in this browser. Microphone checks only measure local audio level. Typing is always available.</p><div id="start-status" role="alert"></div>${btn("Begin interview", "begin", "btn", "play")}${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
 }
 async function begin(button) {
   if (button.disabled) return;
@@ -705,6 +788,7 @@ async function begin(button) {
     const cfg = { ...app.config };
     app.local = cfg.provider_mode === "device" || !app.user;
     if (app.local) cfg.provider_mode = "offline";
+    if (app.local && cfg.mode !== "custom" && cfg.languages?.some(code => !hasBank(code))) status.textContent = "Preparing on-device translation. Your browser may download a language pack.";
     const s = app.local
       ? await localAPI().create(cfg)
       : await api("/sessions", "POST", cfg);
@@ -842,6 +926,8 @@ async function room(id, local, view) {
   const ix = session.questions?.findIndex((x) => x.id === q?.id) ?? 0;
   const total = session.questions?.length || 0;
   const cfg = session.config || {};
+  const languages = sessionLanguages(cfg);
+  const questionLanguage = q?.language || languages[ix % languages.length];
   const paused = session.status === "paused";
   const owner = guest();
   let restored = "";
@@ -865,11 +951,13 @@ async function room(id, local, view) {
     ) +
     `<div class="split"><div class="panel stack"><div class="roommeta">${badge(paused ? "Paused" : "In session")}<span class="time" id="clock" aria-label="Time remaining"></span></div>
  <div><div class="statline"><strong>Question ${ix + 1} of ${total}</strong><small>${esc(q?.skill || "Practice")}</small></div><progress class="progress" max="${Math.max(total, 1)}" value="${Math.max(ix, 0)}"></progress></div>
- <div><h2 class="question">${paused ? "Session paused" : esc(q?.text || "Loading the next question…")}</h2>${paused ? "" : btn("Read question aloud", "repeat", "ghost tiny", "volume")}</div>
+ <div><h2 class="question" dir="auto" lang="${esc(questionLanguage)}">${paused ? "Session paused" : esc(q?.text || "Loading the next question…")}</h2>${paused ? "" : btn("Read question aloud", "repeat", "ghost tiny", "volume")}</div>
  ${
    paused
      ? `<div class="info">Your submitted answers are saved.</div>${btn("Resume interview", "resume", "btn", "play")}`
-     : `<div>${field("Your answer", `<textarea class="textbox" id="answer" rows="7" maxlength="12000" placeholder="Explain your reasoning, then give a concrete example."></textarea>`, true)}<small id="draft-status" role="status">Draft on this device</small></div>
+     : `<div>${field("Your answer", `<textarea class="textbox" dir="auto" id="answer" rows="7" maxlength="12000" placeholder="Explain your reasoning, then give a concrete example."></textarea>`, true)}<small id="draft-status" role="status">Draft on this device</small></div>
+ <p class="help">Answer in ${esc(languages.map(languageName).join(" / "))}.</p>
+ ${languages.length > 1 ? field("Dictation language", `<select id="voice-language">${values(languages.map(code=>[code,languageName(code)]),questionLanguage)}</select>`) : ""}
  <div class="controls">${btn("Dictate locally", "voice", "btn secondary tiny", "record")}${btn("Browser dictation", "remote-voice", "ghost tiny")}${!local && ["groq", "ollama"].includes(cfg.provider) ? btn("Record for transcription", "record", "btn secondary tiny", "record") : ""}</div><div id="audio-review" class="help" role="status"></div>
  <div class="actions">${btn("Submit answer", "submit", "btn", "arrow")}${btn("Skip question", "skip", "ghost")}${btn("Pause", "pause", "ghost")}</div>`
  }
@@ -1137,7 +1225,7 @@ async function audioAction(action, button) {
   const d = getDevices();
   switch (action) {
     case "repeat":
-      await d.speak(activeQuestion(app.live)?.text || "");
+      await d.speak(activeQuestion(app.live)?.text || "", {lang:voiceLocale(activeQuestion(app.live)?.language || sessionLanguages(app.live?.config)[0])});
       break;
     case "remote-voice":
     case "voice":
@@ -1155,7 +1243,7 @@ async function audioAction(action, button) {
           )
         )
           return;
-        await d.startVoice({ allowRemote });
+        await d.startVoice({ allowRemote, lang:voiceLocale($("#voice-language")?.value || sessionLanguages(app.live?.config)[0]) });
         app.voice = true;
         button.textContent = "Stop dictation";
       }

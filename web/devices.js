@@ -306,8 +306,8 @@ export class InterviewDevices {
   speak(text,{lang='en-US',voiceURI,rate=1}={}) {
     if (this.recognition || this.recorder) throw Error('Stop recording before playing the question.');
     const voices=this.localVoices();
-    const voice=voices.find(v=>v.voiceURI===voiceURI) || voices.find(v=>v.lang.startsWith(lang.split('-')[0])) || voices[0];
-    if (!voice) throw Error('No local speaking voice is ready. Read the displayed question or enable a system voice.');
+    const voice=voices.find(v=>v.voiceURI===voiceURI) || voices.find(v=>v.lang.toLowerCase().split('-')[0]===lang.toLowerCase().split('-')[0]);
+    if (!voice) throw Error('No local voice is available for this language. Enable a matching system voice or read the question on screen.');
     this.stopSpeaking();
     const utterance=new SpeechSynthesisUtterance(text);
     utterance.voice=voice;
