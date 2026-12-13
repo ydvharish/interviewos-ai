@@ -5,6 +5,7 @@ import random
 import re
 import sqlite3
 import time
+import unicodedata
 import uuid
 from collections import defaultdict
 from contextlib import contextmanager
@@ -306,16 +307,24 @@ def submit_answer(conn,owner_id,sid,payload):
             conn.execute("UPDATE interview_sessions SET updated_at=? WHERE id=?",(now,sid))
         return _snapshot(conn,owner_id,sid)
 
+def _question_words(text):
+    return re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).casefold())
+
 def replace_next_auto(conn,owner_id,sid,original_id,question):
     """Replace only the pending follow-up, conditional on its ID; never change a custom question."""
     candidate=_question(question,"followup")
     with _transaction(conn):
         _expire(conn,owner_id,time.time())
         snapshot=_snapshot(conn,owner_id,sid)
-        if snapshot["status"]=="active" and snapshot["current_question_id"]==original_id:
-            conn.execute("""UPDATE interview_questions SET text=?,skill=?,criteria=?,expected=?
-                WHERE id=? AND session_id=? AND source='followup'""",
-                (candidate["text"],candidate["skill"],json.dumps(candidate["criteria"]),candidate["expected_answer"],original_id,sid))
+        if snapshot["status"] != "active" or snapshot["current_question_id"] != original_id:
+            return snapshot
+        words = _question_words(candidate["text"])
+        if not words or any(q["id"] != original_id and _question_words(q["text"]) == words
+                            for q in snapshot["questions"]):
+            return snapshot
+        conn.execute("""UPDATE interview_questions SET text=?,skill=?,criteria=?,expected=?
+            WHERE id=? AND session_id=? AND source='followup'""",
+            (candidate["text"],candidate["skill"],json.dumps(candidate["criteria"]),candidate["expected_answer"],original_id,sid))
         return _snapshot(conn,owner_id,sid)
 
 def record_event(conn,owner_id,sid,payload):
