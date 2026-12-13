@@ -786,6 +786,40 @@ function stopRoom(keepDevices = false) {
 function activeQuestion(s) {
   return s.questions?.find((q) => q.id === s.current_question_id);
 }
+// Retain the latest input synchronously across reload until IndexedDB commits.
+// Each tab keeps at most one such record per profile.
+const checkpointKey = (owner) => "interviewos-pending-draft:" + owner;
+function pendingDraft(owner, sid, qid) {
+  try {
+    const row = JSON.parse(sessionStorage.getItem(checkpointKey(owner)));
+    if (row && row.expires <= Date.now())
+      sessionStorage.removeItem(checkpointKey(owner));
+    else if (
+      row?.sid === sid &&
+      row.qid === qid &&
+      typeof row.text === "string"
+    )
+      return row.text;
+  } catch {}
+  return null;
+}
+function checkpointDraft(owner, sid, qid, text) {
+  try {
+    sessionStorage.setItem(
+      checkpointKey(owner),
+      JSON.stringify({ sid, qid, text, expires: Date.now() + 7 * 86400000 }),
+    );
+  } catch {}
+}
+function clearCheckpoint(owner) {
+  try {
+    sessionStorage.removeItem(checkpointKey(owner));
+  } catch {}
+}
+async function persistEditorDraft(owner, sid, qid, text) {
+  await saveDraft(owner, sid, qid, text);
+  if (pendingDraft(owner, sid, qid) === text) clearCheckpoint(owner);
+}
 async function getSession(id, local) {
   return local
     ? localAPI().get(id)
@@ -809,6 +843,20 @@ async function room(id, local, view) {
   const total = session.questions?.length || 0;
   const cfg = session.config || {};
   const paused = session.status === "paused";
+  const owner = guest();
+  let restored = "";
+  let queued = null;
+  if (!paused && q) {
+    const checkpoint = pendingDraft(owner, id, q.id);
+    restored = checkpoint ?? (await readDraft(owner, id, q.id));
+    if (checkpoint !== null)
+      await persistEditorDraft(owner, id, q.id, checkpoint);
+    if (!local && app.user)
+      queued = (await pendingAnswers(owner)).find(
+        (row) => row.sid === id && row.payload.question_id === q.id,
+      );
+    if (view !== app.view) return;
+  }
   main.innerHTML =
     heading(
       "Interview room",
@@ -841,19 +889,24 @@ async function room(id, local, view) {
   }
   const answer = $("#answer");
   if (answer && q) {
-    const saved = await readDraft(guest(), id, q.id);
-    if (view !== app.view) return;
-    if (saved)
-      answer.value = typeof saved === "string" ? saved : saved.text || "";
+    answer.value = restored;
+    Object.assign(answer.dataset, { owner, sid: id, qid: q.id });
+    if (restored)
+      $("#draft-status").textContent = "Draft restored from this device";
     answer.addEventListener("input", () => {
-      const owner = guest(),
-        text = answer.value;
+      const text = answer.value;
+      checkpointDraft(owner, id, q.id, text);
+      $("#draft-status").textContent = "Saving draft…";
       clearTimeout(draftTimer);
       draftTimer = setTimeout(
         () =>
-          saveDraft(owner, id, q.id, text)
+          persistEditorDraft(owner, id, q.id, text)
             .then(() => {
-              if ($("#draft-status"))
+              if (
+                answer.isConnected &&
+                answer.value === text &&
+                $("#draft-status")
+              )
                 $("#draft-status").textContent = "Draft saved on this device";
             })
             .catch(() => notify("Draft storage unavailable on this device.")),
@@ -861,12 +914,7 @@ async function room(id, local, view) {
       );
     });
   }
-  if (answer && q && !local && app.user) {
-    const pending = (await pendingAnswers(app.user.id)).find(
-      (x) => x.sid === id && x.payload.question_id === q.id,
-    );
-    if (pending && view === app.view) showQueuedAnswer(pending.payload);
-  }
+  if (answer && queued) showQueuedAnswer(queued.payload);
   const clock = () => {
     const el = $("#clock");
     if (!el) return;
@@ -971,11 +1019,11 @@ function logEvent(kind, eventId, details = {}) {
     });
 }
 async function stashDraft() {
-  const q = activeQuestion(app.live || {}),
-    el = $("#answer");
-  if (q && el) {
+  const el = $("#answer");
+  if (el?.dataset.qid && !el.readOnly) {
+    const { owner, sid, qid } = el.dataset;
     clearTimeout(draftTimer);
-    await saveDraft(guest(), app.live.id, q.id, el.value);
+    await persistEditorDraft(owner, sid, qid, el.value);
   }
 }
 async function sendAnswer(skip) {
@@ -1616,6 +1664,7 @@ main.addEventListener("click", async (e) => {
         break;
       case "logout":
         await api("/auth/logout", "POST", {});
+        clearCheckpoint(guest());
         app.user = null;
         deviceProfile(null);
         app.config = null;
@@ -1645,6 +1694,7 @@ main.addEventListener("click", async (e) => {
           )
         ) {
           await clearLocalData(guest());
+          clearCheckpoint(guest());
           notify("Local data deleted.");
           await route();
         }
@@ -1658,6 +1708,7 @@ main.addEventListener("click", async (e) => {
           const id = guest();
           await api("/account", "DELETE");
           await clearLocalData(id);
+          clearCheckpoint(id);
           app.user = null;
           deviceProfile(null);
           app.config = null;
