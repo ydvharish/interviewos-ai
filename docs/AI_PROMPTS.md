@@ -50,7 +50,7 @@ python -m unittest discover -s tests -p test_providers.py -v
 python -m scripts.benchmark_ai --provider local
 ```
 
-### Optional one-call Linux smoke test
+### Optional Linux model and interview benchmark
 
 From the repository root on a disposable Linux/amd64 host with Docker, Python 3.10+, curl and GNU timeout, run:
 
@@ -60,4 +60,8 @@ timeout --kill-after=15s 10m bash scripts/ci_local_model.sh
 
 This test pins the official `ollama/ollama:0.6.8` Linux/amd64 image by full manifest digest. It pulls one 398 MB **Qwen2.5 0.5B Instruct Q4_K_M** model, published under **Apache License 2.0**, and checks its manifest against the digest prefix on the model card. The Docker image itself is approximately 1.63 GB compressed. The API listens only on host loopback and cloud AI is disabled. [Docker manifest](https://hub.docker.com/layers/ollama/ollama/0.6.8/images/sha256-6697852aa235e8fb4e1e77cfab9bbf70d51d3760cb0d266e9fb43cf2b8e44f66?tab=layers) · [Ollama model and license](https://ollama.com/library/qwen2.5:0.5b-instruct-q4_K_M) · [Original Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
 
-The production adapter receives one synthetic testing question and answer. A pass requires validated question and skill fields, exactly one completed ledger claim and positive provider-reported input and output token counts. The `CI_LOCAL_MODEL_RESULT=` log line records the generated question, complete model digest, usage and elapsed time from the start of generation through adapter validation, excluding downloads. A single sample validates wiring and metering. Evaluation quality and per-interview capacity require separate measurements. On exit the script removes its container, anonymous volumes and temporary ledger.
+First, the production adapter receives one synthetic testing question and answer. A pass requires validated question and skill fields, exactly one completed ledger claim and positive provider-reported input and output token counts. The `CI_LOCAL_MODEL_RESULT=` log line records the generated question, complete model digest, usage and elapsed time from the start of generation through adapter validation, excluding downloads.
+
+Next, the same running model serves a **three-question automatic interview**. A fresh, temporary HTTP application registers a synthetic local account, starts local-mode practice, saves three fixed answers, and retrieves the completed session and report over loopback. Cloud processing and proctoring are disabled. The benchmark checks each saved answer against both records and measures only model operations belonging to this interview. A malformed model response can trigger normal application fallback. The `CI_LOCAL_INTERVIEW_RESULT=` line reports this through the question sources, actual scoring engine, per-operation schema status and notices. Its exact interview token totals appear only if the provider returned metering for every dispatched operation. Missing counts stay null. A pass confirms answer retention and at least one metered local inference.
+
+This sample measures one short workload with a small local model. It does not establish the accuracy or cloud cost of a standard ten-question interview. On exit the script removes its container, anonymous volumes and temporary ledgers. [Full interview measurement](../scripts/benchmark_local_interview.py)
