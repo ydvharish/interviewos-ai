@@ -10,7 +10,7 @@ function run(wave) {
   let voiced = 0, advisories = 0;
   try {
     for (let i=0; i+480<=wave.length; i+=480) {
-      const decision = classifier.processFrame(wave.subarray(i,i+480));
+      const decision = classifier.processFrame(wave.slice(i,i+480));
       assert.ok(decision>=0,"VAD rejected a valid 30 ms frame");
       if (decision === voice) voiced++;
       if (gate.sample(decision===voice)) advisories++;
@@ -43,3 +43,8 @@ const silent = run(new Int16Array(rate*3)), syllables = run(voicedFixture());
 assert.deepEqual(silent,{voiced:0,advisories:0});
 assert.ok(syllables.voiced>=23 && syllables.advisories>=1,"Synthetic voiced syllables should produce sustained activity.");
 console.log(JSON.stringify({engine:"WebRTC VAD",rate,frame_ms:30,frames_per_fixture:100,silent,syllables},null,2));
+
+if (process.argv.includes("--browser")) {
+  const {runSpeechBrowserSmoke} = await import("./test_speech_observer_browser.mjs");
+  await runSpeechBrowserSmoke(voicedFixture(), rate);
+}

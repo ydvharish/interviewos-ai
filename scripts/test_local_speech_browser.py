@@ -48,7 +48,7 @@ try {
 """
 
 
-def test(browser, fixture):
+def verify_recognition(browser, fixture):
     allowed={"/local-speech.js":"local-speech.js","/assets/speech/vosk.js":"assets/speech/vosk.js",
              "/assets/speech/manifest.json":"assets/speech/manifest.json",
              "/assets/speech/english-0.15.tar.gz":"assets/speech/english-0.15.tar.gz"}
@@ -139,4 +139,4 @@ if __name__=="__main__":
     parser.add_argument("--browser",default="google-chrome")
     parser.add_argument("--fixture",type=Path,help="Existing copy of the Vosk v0.3.45 python/example/test.wav")
     args=parser.parse_args()
-    test(args.browser,args.fixture)
+    verify_recognition(args.browser,args.fixture)
