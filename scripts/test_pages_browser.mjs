@@ -17,6 +17,7 @@ const allowed = new Set([
   "devices.js",
   "offline.js",
   "report.js",
+  "resume-local.js",
   "practice-bank.js",
   "pose.js",
   "vision-runtime.js",
@@ -71,6 +72,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+    ],
     ...(process.env.UI_BROWSER
       ? { executablePath: process.env.UI_BROWSER }
       : {}),
@@ -109,7 +114,7 @@ try {
     await page
       .getByRole("link", { name: "Local setup and source" })
       .getAttribute("href"),
-    "https://github.com/ydvharish/interviewos-ai#readme",
+    "https://github.com/ydvharish/interviewos-ai/tree/feature/interviewos-ai-platform#readme",
   );
   if (!inProcess) {
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -132,10 +137,65 @@ try {
     .fill("How do database transactions work?");
   await page.locator("[name=max_questions]").fill("1");
   await page.getByRole("button", { name: "Continue to device check" }).click();
+  const calibrate = page.getByRole("button", { name: "Calibrate head pose" });
+  await calibrate.click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Enable your camera before calibration." })
+    .first()
+    .waitFor();
+  await page.getByRole("button", { name: "Enable camera" }).click();
+  await page.getByRole("button", { name: "Turn camera off" }).waitFor();
+  await calibrate.click();
+  await page
+    .locator("#device-status")
+    .filter({ hasText: /face model is unavailable/ })
+    .waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "Turn camera off" }).click();
+  assert.equal(
+    await page.locator("#preview").evaluate((video) => video.srcObject),
+    null,
+  );
   await page.getByRole("button", { name: "Begin interview" }).click();
   await page
     .getByLabel("Your answer")
     .fill("A transaction commits all its writes together.");
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await page
+    .getByRole("heading", { name: "Interview report", exact: true })
+    .waitFor();
+  await page.goto(url + "#setup/auto");
+  await page.locator("#local-resume-file").setInputFiles({
+    name: "engineering-resume.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      "Skills: Python, SQL. Built Python services and optimized SQL queries.",
+    ),
+  });
+  await page.getByRole("button", { name: "Extract skills from file" }).click();
+  await page.getByText(/Extracted .* skills/).waitFor();
+  assert.match(await page.locator("[name=skills]").inputValue(), /Python/i);
+  await page.getByText("Paste resume text", { exact: true }).click();
+  await page
+    .locator("#local-resume-text")
+    .fill(
+      "Skills: Java and Docker. I build Java applications and package them with Docker.",
+    );
+  await page.getByRole("button", { name: "Extract skills from text" }).click();
+  await page.waitForFunction(() =>
+    document.querySelector("[name=skills]").value.includes("Docker"),
+  );
+  assert.equal(await page.locator("#local-resume-text").inputValue(), "");
+  await page.locator("[name=skills]").fill("Docker");
+  await page.locator("[name=max_questions]").fill("1");
+  await page.getByRole("button", { name: "Continue to device check" }).click();
+  await page.getByRole("button", { name: "Begin interview" }).click();
+  await page.getByRole("heading", { name: /Docker/i }).waitFor();
+  await page
+    .getByLabel("Your answer")
+    .fill(
+      "I would test the container image and compare outputs with the development environment.",
+    );
   await page.getByRole("button", { name: "Submit answer" }).click();
   await page
     .getByRole("heading", { name: "Interview report", exact: true })
