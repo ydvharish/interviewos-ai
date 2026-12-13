@@ -146,26 +146,30 @@ try {
   assert.equal(await page.getByLabel("Interview language 1",{exact:true}).count(),0);
   await page.locator("[name=max_questions]").fill("1");
   await page.getByRole("button", { name: "Continue to device check" }).click();
-  const calibrate = page.getByRole("button", { name: "Calibrate head pose" });
-  await calibrate.click();
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Enable your camera before calibration." })
-    .first()
-    .waitFor();
-  await page.getByRole("button", { name: "Enable camera" }).click();
-  await page.getByRole("button", { name: "Turn camera off" }).waitFor();
-  await calibrate.click();
-  await page
-    .locator("#device-status")
-    .filter({ hasText: /face model is unavailable/ })
-    .waitFor({ timeout: 30000 });
-  await page.getByRole("button", { name: "Turn camera off" }).click();
-  assert.equal(
-    await page.locator("#preview").evaluate((video) => video.srcObject),
-    null,
-  );
-  await page.getByRole("button", { name: "Begin interview" }).click();
+  const enable = page.getByRole("button", { name: "Enable camera and microphone" });
+  const begin = page.getByRole("button", { name: "Begin interview" });
+  assert.equal(await begin.isDisabled(), true);
+  await page.evaluate(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async () => {
+      navigator.mediaDevices.getUserMedia = original;
+      throw new DOMException("Permission denied", "NotAllowedError");
+    };
+  });
+  await enable.click();
+  await page.getByText("Permission denied", {exact:true}).first().waitFor();
+  assert.equal(await begin.isDisabled(), true);
+  await enable.click();
+  await begin.click();
+  await page.getByLabel("Your answer").waitFor();
+  for (const kind of ["audio", "video"]) {
+    await page.locator("#preview").evaluate((video, kind) => video.srcObject.getTracks().find(track => track.kind === kind).stop(),kind);
+    await page.getByRole("heading",{name:"Camera and microphone required"}).waitFor();
+    assert.equal(await page.getByLabel("Your answer").count(),0);
+    await enable.click();
+    await page.getByRole("button",{name:"Resume interview"}).click();
+    await page.getByLabel("Your answer").waitFor();
+  }
   await page
     .getByLabel("Your answer")
     .fill("A transaction commits all its writes together.");
@@ -201,7 +205,8 @@ try {
   await page.getByLabel("Interview language 2", {exact:true}).selectOption("en");
   await page.locator("[name=max_questions]").fill("2");
   await page.getByRole("button", { name: "Continue to device check" }).click();
-  await page.getByRole("button", { name: "Begin interview" }).click();
+  await enable.click();
+  await begin.click();
   await page.getByRole("heading", { name: /Docker.*कैसे/ }).waitFor();
   await page.getByLabel("Dictation language").selectOption("en");
   await page.getByLabel("Your answer").fill("Docker में मैं image build करके tests चलाता हूँ।");

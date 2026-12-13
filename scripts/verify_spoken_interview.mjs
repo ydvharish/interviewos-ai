@@ -11,6 +11,7 @@ export const verifySpokenInterview = async (page, url) => {
   await page.locator('[name="max_questions"]').fill("2");
   await page.getByLabel("Hands-free pause before submit").selectOption("1500");
   await page.getByRole("button", { name: "Continue to device check" }).click();
+  await page.getByRole("button", { name: "Enable camera and microphone" }).click();
   await page.getByRole("button", { name: "Begin interview" }).click();
   await page.getByRole("heading", { name: "Explain atomicity." }).waitFor();
   await page.evaluate(() => {

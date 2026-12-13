@@ -62,6 +62,7 @@ try {
   const base = usernameHost ? "https://workspace.example.test/" : `http://127.0.0.1:${port}/`;
   browser = await chromium.launch({
     headless: true,
+    args: ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'],
     ...(process.env.UI_BROWSER
       ? { executablePath: process.env.UI_BROWSER }
       : {}),
@@ -127,13 +128,16 @@ try {
   await page.locator("[name=max_questions]").fill("2");
   await click("Continue to device check");
   await heading("Device check").waitFor();
+  await click("Enable camera and microphone");
   await click("Begin interview");
   await heading("Explain a transaction boundary.").waitFor();
   await page
     .getByLabel("Your answer")
     .fill("A transaction commits its changes together.");
   await page.getByText("Draft saved on this device", { exact: true }).waitFor();
+  const reconnect = async () => { await click("Enable camera and microphone"); await click("Resume interview"); };
   await page.reload();
+  await reconnect();
   assert.equal(
     await page.getByLabel("Your answer").inputValue(),
     "A transaction commits its changes together.",
@@ -150,6 +154,7 @@ try {
         location.reload();
       }, content),
     ]);
+    await reconnect();
     assert.equal(await page.getByLabel("Your answer").inputValue(), content);
   }
   await click("Submit answer");
@@ -208,6 +213,7 @@ try {
         .locator('[name="custom_questions"]')
         .fill("Describe one database constraint.");
     await click("Continue to device check");
+    await click("Enable camera and microphone");
     await click("Begin interview");
     await page.getByLabel("Your answer").waitFor();
     await page
