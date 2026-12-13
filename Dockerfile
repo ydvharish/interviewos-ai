@@ -6,6 +6,7 @@ RUN pip install --disable-pip-version-check --no-cache-dir -c requirements.lock 
 COPY backend/ backend/
 COPY web/ web/
 COPY scripts/ scripts/
+RUN python scripts/install_resume_assets.py
 ARG INSTALL_VISION=0
 RUN if [ "$INSTALL_VISION" = "1" ]; then python scripts/install_vision.py; fi
 RUN groupadd --gid 10001 app && useradd --uid 10001 --gid app app && mkdir -p /data && chown app:app /data
