@@ -137,6 +137,8 @@ try {
   await page
     .locator("[name=custom_questions]")
     .fill("How do database transactions work?");
+  assert.equal(await page.getByLabel("Language mode").inputValue(),"english");
+  assert.equal(await page.getByLabel("Interview language 1",{exact:true}).count(),0);
   await page.locator("[name=max_questions]").fill("1");
   await page.getByRole("button", { name: "Continue to device check" }).click();
   const calibrate = page.getByRole("button", { name: "Calibrate head pose" });
