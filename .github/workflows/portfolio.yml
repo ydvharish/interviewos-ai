@@ -8,6 +8,7 @@ on:
       - 'scripts/install_vision.py'
       - 'scripts/install_resume_assets.py'
       - 'scripts/install_speech.py'
+      - 'scripts/package_speech_worker.cjs'
       - 'scripts/install_vad.py'
       - '.github/workflows/portfolio.yml'
   workflow_dispatch:
