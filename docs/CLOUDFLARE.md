@@ -4,11 +4,11 @@ This deployment uses Workers Static Assets for the web app and D1 for username a
 
 ## Test locally
 
-Use Node.js 24 and Wrangler 4.86.0, the version used in CI. From the repository root run:
+Use Node.js 24 and Wrangler 4.173.1, the version used in CI. From the repository root run:
 
 ```sh
-npx wrangler@4.86.0 d1 execute DB --local --file scripts/cloudflare-schema.sql
-npx wrangler@4.86.0 dev --local --port 8787
+npx wrangler@4.173.1 d1 execute DB --local --file scripts/cloudflare-schema.sql
+npx wrangler@4.173.1 dev --local --port 8787
 ```
 
 In another terminal run `node scripts/test_cloudflare_stage.mjs`. The test checks separate accounts, an interrupted interview, answer retries and persistence after signing back in.
@@ -18,10 +18,10 @@ In another terminal run `node scripts/test_cloudflare_stage.mjs`. The test check
 Sign in to an account on the Workers Free plan with Wrangler OAuth. Create a D1 database named `interviewos-ai-stage` and place its returned database ID in the corresponding binding in `wrangler.jsonc`. From the feature branch run:
 
 ```sh
-npx wrangler@4.86.0 login
-npx wrangler@4.86.0 d1 create interviewos-ai-stage
+npx wrangler@4.173.1 login
+npx wrangler@4.173.1 d1 create interviewos-ai-stage
 # Set database_id on the DB binding before continuing.
-npx wrangler@4.86.0 d1 execute DB --remote --file scripts/cloudflare-schema.sql
+npx wrangler@4.173.1 d1 execute DB --remote --file scripts/cloudflare-schema.sql
 npx wrangler@4.86.0 deploy
 ```
 

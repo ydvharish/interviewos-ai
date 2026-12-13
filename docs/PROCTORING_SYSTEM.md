@@ -39,7 +39,7 @@ Thresholds can be adjusted through the device module's `thresholds` option. Gaps
 
 ## Accessibility and privacy
 
-Candidates who need another tab, a communication aid or frequent breaks can choose standard practice or disable monitoring during setup. Text answers work without a camera, microphone, fullscreen or calibration. An accessible device check includes a written status message for each requested operation. A camera advisory should give the candidate an opportunity to adjust their setup if they wish.
+Candidates who need another tab, a communication aid or frequent breaks can choose standard practice or disable monitoring during setup. Typed answers require live camera and microphone access. Fullscreen and face calibration are optional. An accessible device check includes a written status message for each requested operation. A camera advisory should give the candidate an opportunity to adjust their setup if they wish.
 
 Camera frames and model inference stay in the browser. The neutral pose and smoothed orientation remain in memory and are cleared on disposal. Session records contain an event identifier, type, time, duration when available, and whether the event counted. Cloud transcription has a separate audio-consent flow. The proctoring system doesn't record video, inspect other tabs, read clipboard contents or infer a person's intent.
 
