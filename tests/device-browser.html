@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Device integration test</title>
+<body><video muted playsinline></video><output>RUNNING</output>
+<script type="module">
+import {InterviewDevices,prepareTranscription} from '/web/devices.js';
+const report=document.querySelector('output'), video=document.querySelector('video');
+const device=new InterviewDevices();
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function check(condition,message){if(!condition)throw Error(message);}
+try{
+  await device.startCamera(video);
+  check(video.srcObject?.active,'video stream did not start');
+  const track=video.srcObject.getVideoTracks()[0];
+  const mic=await device.checkMicrophone();
+  check(Number.isFinite(mic?.level),'audio analyser failed');
+  let onComplete;
+  const recorded=new Promise(resolve=>onComplete=resolve);
+  await device.startRecording({onComplete});
+  await wait(1200);
+  device.stopRecording();
+  const blob=await recorded;
+  const wav=await prepareTranscription(blob);
+  check(wav.type==='audio/wav' && wav.size>1000,'conversion failed');
+  device.dispose();
+  check(track.readyState==='ended' && !video.srcObject,'camera never released');
+  report.textContent='PASS camera, microphone, recorder, PCM conversion, cleanup. WAV bytes '+wav.size;
+}catch(error){
+  device.dispose();
+  report.textContent='FAIL '+error.message;
+}
+</script></body></html>
