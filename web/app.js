@@ -1272,7 +1272,62 @@ function getDevices() {
     });
   return app.devices;
 }
+let mediaWatch, mediaListeners, reconnectRequired = false;
+function monitorRequiredInputs(devices) {
+  clearInterval(mediaWatch);
+  mediaListeners?.abort();
+  mediaListeners = new AbortController();
+  const check = () => {
+    if (app.devices !== devices) return;
+    const ready = devices.requiredInputsReady();
+    if (app.route === "devices") {
+      const begin = main.querySelector('[data-action="begin"]');
+      if (begin && !app.creating) begin.disabled = !ready;
+      const enable = main.querySelector('[data-action="camera"]');
+      if (enable) enable.disabled = ready;
+    }
+    if (!ready && app.route === "room" && !reconnectRequired && !$("#recover-devices")) {
+      reconnectRequired = true;
+      stopHandsFree();
+      stopAmbient();
+      devices.stopVoice();
+      devices.stopRecording();
+      devices.stopSpeaking();
+      const editor = $("#answer");
+      if (editor?.dataset.qid) checkpointDraft(editor.dataset.owner,editor.dataset.sid,editor.dataset.qid,editor.value);
+      main.inert = true;
+      void route(true).finally(() => { main.inert = false; });
+    }
+  };
+  for (const track of devices.stream?.getTracks() || []) {
+    for (const event of ["ended","mute","unmute"])
+      track.addEventListener(event,check,{signal:mediaListeners.signal});
+  }
+  mediaWatch = setInterval(check,300);
+  check();
+}
+async function deviceRecovery(session, local, view) {
+  reconnectRequired = true;
+  clearInterval(app.timer);
+  let pauseError;
+  if (session.status === "active") {
+    try {
+      app.live = local ? await localAPI().transition(session.id,"pause")
+        : await api("/sessions/"+encodeURIComponent(session.id)+"/pause","POST",{});
+    } catch (error) { pauseError = error; }
+  }
+  if (view !== app.view) return;
+  main.innerHTML = heading("Interview room","Camera and microphone required",
+    pauseError ? "The device check has locked this room. Reconnect to the server to save the pause."
+               : "Interview paused. Enable both devices before resuming.") +
+    '<section id="recover-devices" class="panel stack"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video>' +
+    (pauseError ? btn("Retry connection","retry") : btn("Enable camera and microphone","camera")) +
+    '<p id="device-status" role="status"></p>'+btn("End interview","end","ghost")+'</section>';
+}
 function resetDevices() {
+  clearInterval(mediaWatch);
+  mediaListeners?.abort();
+  reconnectRequired = false;
   stopHandsFree();
   stopAmbient();
   try {
@@ -1292,14 +1347,15 @@ function deviceView() {
     heading(
       "Interview studio",
       "Device check",
-      "Camera, microphone and speech are optional. You can complete the interview by typing.",
+      "Allow camera and microphone access to begin. Both devices must stay active throughout the interview.",
     ) +
-    `<div class="split"><section class="panel stack"><h2>Check your setup</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera", "camera", "btn secondary", "camera")}${btn("Calibrate head pose", "calibrate", "btn secondary")}${btn("Check microphone", "testmic", "btn secondary", "record")}${btn("Test speaker", "speaker", "btn secondary", "volume")}</div><p id="device-status" role="status" class="info">No camera or microphone access requested.</p><small id="monitor-health">Camera: off · Face: inactive · Phone: inactive · Background mic: off</small><div class="availability"><strong>Network</strong> · ${navigator.onLine ? "Online" : "Offline"} &nbsp; <strong>Fullscreen</strong> · ${document.fullscreenEnabled ? "Available" : "Unavailable"}</div></section>
- <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes<br>Interview languages: ${esc(sessionLanguages(config).map(languageName).join(", "))}</p><p class="muted">${esc(monitoringPolicy(config))}</p><p class="help">Camera frames stay in this browser. Microphone checks only measure local audio level. Typing is always available.</p><div id="start-status" role="alert"></div>${btn("Begin interview", "begin", "btn", "play")}${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
+    `<div class="split"><section class="panel stack"><h2>Check your setup</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Enable camera and microphone", "camera", "btn secondary", "camera")}${btn("Calibrate head pose", "calibrate", "btn secondary")}${btn("Test speaker", "speaker", "btn secondary", "volume")}</div><p id="device-status" role="status" class="info">No camera or microphone access requested.</p><small id="monitor-health">Camera: off · Face: inactive · Phone: inactive · Background mic: off</small><div class="availability"><strong>Network</strong> · ${navigator.onLine ? "Online" : "Offline"} &nbsp; <strong>Fullscreen</strong> · ${document.fullscreenEnabled ? "Available" : "Unavailable"}</div></section>
+ <section class="panel stack"><h2>Session details</h2><p><strong>${esc(config.title)}</strong><br>${esc(config.difficulty)} · ${config.max_questions} questions · ${config.duration_minutes} minutes<br>Interview languages: ${esc(sessionLanguages(config).map(languageName).join(", "))}</p><p class="muted">${esc(monitoringPolicy(config))}</p><p class="help">Both devices must stay connected even when typing. You can end the interview at any time.</p><div id="start-status" role="alert"></div><button type="button" disabled class="btn" data-action="begin">Begin interview</button>${anchor("Edit configuration", "#setup", "ghost")}</section></div>`;
 }
 async function begin(button) {
-  if (button.disabled) return;
+  if (button.disabled || !app.devices?.requiredInputsReady()) return;
   button.disabled = true;
+  app.creating = true;
   const status = $("#start-status");
   try {
     const cfg = { ...app.config };
@@ -1322,7 +1378,8 @@ async function begin(button) {
     status.className = "error";
     status.textContent = e.message;
   } finally {
-    button.disabled = false;
+    app.creating = false;
+    button.disabled = !app.devices?.requiredInputsReady();
   }
 }
 async function deviceAction(action, button) {
@@ -1331,17 +1388,15 @@ async function deviceAction(action, button) {
   try {
     switch (action) {
       case "camera":
-        if (d.stream) {
-          d.stopCamera();
-          app.camera = null;
-          button.textContent = "Enable camera";
-          deviceStatus("Camera and face tracking are off.");
-          break;
-        }
-        await d.startCamera($("#preview"));
+        if (!d.requiredInputsReady()) await d.startCamera($("#preview"), true);
+        if (app.devices !== d) return;
         app.camera = d.stream;
-        button.textContent = "Turn camera off";
-        deviceStatus("Camera preview is active on this device.");
+        monitorRequiredInputs(d);
+        if (d.requiredInputsReady()) {
+          reconnectRequired = false;
+          deviceStatus("Camera and microphone are active.");
+          if (app.route === "room") await route(true);
+        }
         break;
       case "calibrate":
         await d.calibrate();
@@ -1371,7 +1426,7 @@ async function deviceAction(action, button) {
     deviceStatus(message);
     notify(message);
   } finally {
-    button.disabled = false;
+    button.disabled = action === 'camera' && d.requiredInputsReady();
   }
 }
 let audioFile = null,
@@ -1445,6 +1500,10 @@ async function room(id, local, view) {
     go(`report/${local ? "device" : "account"}/${encodeURIComponent(id)}`);
     return;
   }
+  if (reconnectRequired || !app.devices?.requiredInputsReady()) {
+    await deviceRecovery(session, local, view);
+    return;
+  }
   const q = activeQuestion(session);
   const ix = session.questions?.findIndex((x) => x.id === q?.id) ?? 0;
   const total = session.questions?.length || 0;
@@ -1495,7 +1554,7 @@ async function room(id, local, view) {
  <div class="actions">${btn("Submit answer", "submit", "btn", "arrow")}${btn("Skip question", "skip", "ghost")}${btn("Pause", "pause", "ghost")}</div>`
  }
  <div id="room-status" role="status"></div></div>
- <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn(app.camera ? "Turn camera off" : "Enable camera", "camera", "btn secondary tiny", "camera")}${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera active on this device" : "Camera optional · video stays local"}</small><small id="monitor-health"></small>${cfg.proctoring && !paused ? `<p class="help">Optional background check uses local microphone levels and may identify speech-like sound during a declared quiet interval. It does not identify a speaker. No audio is stored or uploaded.</p>${btn("Enable background sound check", "ambient", "btn secondary tiny", "record")}<label class="check"><input type="checkbox" id="quiet-interval">I am not answering; check this quiet interval</label>` : ""}<div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${esc(monitoringPolicy(cfg))}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
+ <aside class="panel stack"><h2>Session controls</h2><div class="preview"><video id="preview" muted autoplay playsinline aria-label="Local camera preview"></video></div><div class="controls">${btn("Calibrate", "calibrate", "btn secondary tiny")}${btn("Fullscreen", "fullscreen", "btn secondary tiny")}</div><small id="device-status" role="status">${app.camera ? "Camera and microphone active on this device" : "Camera and microphone required"}</small><small id="monitor-health"></small>${cfg.proctoring && !paused ? `<p class="help">Optional background check uses local microphone levels and may identify speech-like sound during a declared quiet interval. It does not identify a speaker. No audio is stored or uploaded.</p>${btn("Enable background sound check", "ambient", "btn secondary tiny", "record")}<label class="check"><input type="checkbox" id="quiet-interval">I am not answering; check this quiet interval</label>` : ""}<div class="statline"><strong>Warnings</strong><span class="badge warm" id="warn-count">${Number(session.warning_count) || 0}${cfg.strict ? " / 5" : ""}</span></div><p class="help">${esc(monitoringPolicy(cfg))}</p>${btn("End interview", "end", "btn secondary")}${session.config.admission_reason ? `<div class="info">${esc(session.config.admission_reason)}</div>` : ""}</aside></div>`;
   const d = getDevices();
   try {
     if (d.stream) {
@@ -1687,7 +1746,7 @@ async function stashDraft() {
   }
 }
 async function sendAnswer(skip) {
-  if (app.submitPending) return;
+  if (app.submitPending || reconnectRequired || !app.devices?.requiredInputsReady()) return;
   if (recording || audioFile) {
     notify("Stop recording and send or discard the audio before submitting.");
     return;
@@ -1715,6 +1774,7 @@ async function sendAnswer(skip) {
   buttons.forEach((b) => (b.disabled = true));
   try {
     await stashDraft();
+    if (!app.devices?.requiredInputsReady()) return;
     app.devices?.stopVoice();
     app.devices?.stopSpeaking();
     app.voice = false;
@@ -1761,6 +1821,7 @@ async function sendAnswer(skip) {
   }
 }
 async function changeState(action) {
+  if (action === 'resume' && !app.devices?.requiredInputsReady()) return;
   if (recording || audioFile) {
     notify("Stop recording and send or discard the audio first.");
     return;
@@ -2268,6 +2329,7 @@ main.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-action]");
   if (!b || b.disabled) return;
   const action = b.dataset.action;
+  if (app.route === 'room' && (reconnectRequired || !app.devices?.requiredInputsReady()) && !['end','retry','camera'].includes(action)) return;
   try {
     if (
       ["camera", "calibrate", "testmic", "speaker", "fullscreen"].includes(

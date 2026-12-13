@@ -94,16 +94,16 @@ export class InterviewDevices {
     Promise.resolve(this.onEvent(kind, identifier(), {duration_ms, advisory})).catch(()=>
       this.status('An interview event could not be saved. Check your connection.'));
   }
-  async startCamera(video) {
+  async startCamera(video, requireMic = false) {
     if (!video) throw Error('Camera preview is missing.');
     this.stopCamera();
     const revision = this.cameraVersion;
     this.setHealth({camera:'requesting'},'Waiting for camera permission.');
     let stream;
     try {
-      stream = await media().getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:12,max:20}},audio:false});
+      stream = await media().getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:12,max:20}},audio:requireMic});
     } catch (error) {
-      if (revision===this.cameraVersion) this.setHealth({camera:'unavailable'},'Camera access is unavailable. Check browser permissions or continue with text.');
+      if (revision===this.cameraVersion) this.setHealth({camera:'unavailable'},'Camera access is unavailable. Allow access in your browser and retry.');
       throw error;
     }
     if (revision !== this.cameraVersion) { stopTracks(stream); return false; }
@@ -123,11 +123,15 @@ export class InterviewDevices {
       if (this.stream !== stream) return;
       this.emit('camera_disconnected');
       this.stopCamera();
-      this.setHealth({camera:'disconnected'},'Camera disconnected. You can continue with text.');
+      this.setHealth({camera:'disconnected'},'Camera disconnected. Reconnect it to continue.');
     }, {once:true});
     this.setHealth({camera:'preview',face:'off',phone:'off'},'Camera preview ready.');
     this.autoStartVision();
     return true;
+  }
+  requiredInputsReady() {
+    const live = track => track.readyState === 'live' && track.enabled && !track.muted;
+    return Boolean(this.stream?.getVideoTracks().some(live) && this.stream?.getAudioTracks().some(live));
   }
   stopCamera() {
     this.cameraVersion++;
