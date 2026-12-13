@@ -87,6 +87,50 @@ try {
   await button("Enable camera and microphone").click();
   await button("Begin interview").click();
   await heading("What is a database transaction?").waitFor();
+  await page.locator("#monitor-health").filter({hasText:/Phone: ready/i}).waitFor();
+  const photo = await context.request.get("https://s3.amazonaws.com/images.cocodataset.org/val2017/000000168974.jpg");
+  assert.equal(photo.status(),200);
+  const elapsed = await page.locator("#preview").evaluate(async (video,data) => {
+    const image = new Image();
+    image.src = "data:image/jpeg;base64,"+data;
+    await image.decode();
+    const original = video.srcObject;
+    const canvas = document.createElement("canvas");
+    canvas.width=640; canvas.height=480;
+    const paint=canvas.getContext("2d");
+    const scale=Math.min(canvas.width/image.width,canvas.height/image.height);
+    const w=image.width*scale,h=image.height*scale;
+    let visible=false;
+    const draw=()=>{
+      paint.fillStyle="#808080"; paint.fillRect(0,0,640,480);
+      if(visible) paint.drawImage(image,(640-w)/2,(480-h)/2,w,h);
+    };
+    draw();
+    const stream=canvas.captureStream(15);
+    const timer=setInterval(draw,65);
+    try {
+      video.srcObject=stream;
+      await video.play();
+      return await new Promise((resolve,reject)=>{
+        const notice=document.querySelector("#notice");
+        const start=performance.now();
+        const observer=new MutationObserver(()=>{
+          if(!notice.textContent.includes("Possible phone detected")) return;
+          observer.disconnect(); clearTimeout(timeout); resolve(Math.round(performance.now()-start));
+        });
+        const timeout=setTimeout(()=>{observer.disconnect();reject(Error("No phone prompt appeared for the labeled camera frame."));},8000);
+        observer.observe(notice,{childList:true,characterData:true,subtree:true});
+        visible=true; draw();
+      });
+    } finally {
+      clearInterval(timer);
+      stream.getTracks().forEach(track=>track.stop());
+      video.srcObject=original;
+      await video.play();
+    }
+  },(await photo.body()).toString("base64"));
+  console.log("Live phone prompt after "+elapsed+" ms.");
+  assert.ok(elapsed<=2000,"Phone prompt exceeded two seconds on the test camera.");
   const answer = "A transaction commits a group of operations together.";
   await page.getByLabel("Your answer").fill(answer);
   await page.getByText("Draft saved on this device", {exact:true}).waitFor();
