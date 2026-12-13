@@ -226,8 +226,9 @@ class Handler(BaseHTTPRequestHandler):
                 return 200,{"user":user}
             if method=="DELETE":
                 self.server.provider.delete_user_data(owner)
-                core.delete_user_data(db,owner)
-                db.execute("DELETE FROM users WHERE id=?", (owner,))
+                with auth.transaction(db):
+                    core.delete_user_data(db,owner)
+                    db.execute("DELETE FROM users WHERE id=?", (owner,))
                 self.cookie("",0)
                 return 200,{"deleted":True}
         if parts == ["usage"] and method=="GET":
@@ -255,7 +256,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(uploaded,tuple):
                     raise ApiError(422,"Choose a resume file.")
                 auth.throttle(db,"resume/"+owner,30,3600)
-                return 201,resume.save(db,owner,uploaded[2],uploaded[0])
+                return 201,resume.save(db,owner,uploaded[2],uploaded[0],uploaded[1])
         if len(parts)==2:
             row = db.execute("SELECT * FROM resumes WHERE id=? AND owner_id=?", (parts[1],owner)).fetchone()
             if not row:
@@ -289,10 +290,11 @@ class Handler(BaseHTTPRequestHandler):
             row = db.execute("SELECT skills FROM resumes WHERE owner_id=? AND id=?", (owner,rid)).fetchone()
             if not row:
                 raise ApiError(404,"Resume not found.")
-            config["skills"] = list(dict.fromkeys(list_strings(body.get("skills",[]),"Skills")+json.loads(row["skills"])))[:40]
+            config["skills"] = list_strings(body["skills"],"Skills") if "skills" in body else json.loads(row["skills"])
         if body.get("job_description"):
             desc = string(body["job_description"],"Job description",8000)
-            config["skills"] = list(dict.fromkeys(list_strings(config.get("skills",[]),"Skills")+resume.infer_skills(desc)))[:40]
+            if body.get("include_job_skills") is True or (not config.get("skills") and not body.get("resume_id")):
+                config["skills"] = list(dict.fromkeys(list_strings(config.get("skills",[]),"Skills")+resume.infer_skills(desc)))[:40]
         clean, custom, custom_count = core.validate_config(config)
         if any(s["status"] in ("active","paused") for s in core.list_sessions(db,owner)):
             raise ApiError(409,"Finish or resume your existing interview first.")
@@ -312,11 +314,12 @@ class Handler(BaseHTTPRequestHandler):
                 admission = engine.fallback(owner,sid,count,selected,body.get("consent_secondary") is True)
             config.update(provider=admission["provider"],provider_mode=admission["mode"],
                           engine=admission["provider"],admission_reason=admission["reason"])
-            snapshot = core.create_session(db,owner,config,questions=generated,session_id=sid)
             settings = {"provider_mode":mode,"admitted_provider":admission["provider"],
                         "cloud":body.get("consent_cloud") is True,"secondary":body.get("consent_secondary") is True,
                         "proctoring":body.get("consent_camera") is True}
-            db.execute("INSERT INTO interview_consents VALUES(?,?,?,?)", (sid,owner,json.dumps(settings),int(time.time())))
+            with auth.transaction(db):
+                snapshot = core.create_session(db,owner,config,questions=generated,session_id=sid)
+                db.execute("INSERT INTO interview_consents VALUES(?,?,?,?)", (sid,owner,json.dumps(settings),int(time.time())))
             return {**snapshot,"admission":admission}
         except Exception:
             engine.finish(owner,sid)
@@ -331,8 +334,9 @@ class Handler(BaseHTTPRequestHandler):
             return report
         if report.get("source") == provider:
             return report
-        answers = [{"question_id":q["id"],"question":q["text"],"skill":q["skill"],"answer":q["answer"]}
-                   for q in snapshot["questions"] if q["answer"] is not None and not q["skipped"]]
+        answers = [{"question_id":q["id"],"question":q["text"],"skill":q["skill"],"answer":q["answer"],
+                    "expected_answer":q.get("expected_answer",""),"criteria":q.get("criteria",[])}
+                   for q in report["questions"] if q["status"]=="answered"]
         engine = self.server.provider
         try:
             # Retries for an existing interview must keep its previously consented provider.
@@ -362,8 +366,9 @@ class Handler(BaseHTTPRequestHandler):
             return 200,snapshot
         if len(parts)==2 and method=="DELETE":
             engine.delete_session_data(owner,sid)
-            core.delete_session(db,owner,sid)
-            db.execute("DELETE FROM interview_consents WHERE owner_id=? AND sid=?", (owner,sid))
+            with auth.transaction(db):
+                core.delete_session(db,owner,sid)
+                db.execute("DELETE FROM interview_consents WHERE owner_id=? AND sid=?", (owner,sid))
             return 200,{"deleted":True}
         action = parts[-1]
         if action in ("report","report.pdf","transcript") and method=="GET":
