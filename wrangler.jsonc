@@ -1,0 +1,9 @@
+{
+  "name": "interviewos-ai-stage",
+  "main": "scripts/cloudflare-worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {"directory": "./web", "binding": "ASSETS", "run_worker_first": true},
+  "d1_databases": [{"binding": "DB", "database_name": "interviewos-ai-stage"}]
+}
