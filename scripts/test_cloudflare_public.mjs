@@ -23,6 +23,13 @@ page.on("response", res => {
 try {
   const health = await context.request.get(origin+"/api/health");
   assert.equal((await health.json()).storage, "d1");
+  const manifest = await (await context.request.get(origin+"/assets/speech/manifest.json")).json();
+  assert.equal(manifest.model,"vosk-model-small-en-us-0.15");
+  for (const asset of ["speech/english-0.15.tar.gz","vision/face_landmarker.task","vision/efficientdet_lite0_int8.tflite","vad/lib/embedded.js"]) {
+    const res = await context.request.head(origin+"/assets/"+asset);
+    assert.equal(res.status(),200,asset);
+    assert.doesNotMatch(res.headers()["content-type"] || "", /text\/html/i,asset);
+  }
   await go("register");
   await page.getByLabel("Your name").fill("Release Check");
   await page.locator("[name=username]").fill(username);
