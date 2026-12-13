@@ -1,5 +1,4 @@
 """Mock Google token exchange and verify the actual state, binding, session and ownership paths."""
-import contextlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,7 +25,14 @@ class GoogleLoginTests(unittest.TestCase):
                    {"email_verified":True,"sub":"subject123","email":"tester@example.org","name":"Tester"}]
         with patch.object(google_auth,"fetch_json",side_effect=replies):
             token = google_auth.complete(self.db,{"state":[state],"code":["test-code"]},state)
-        self.assertEqual(auth.identify(self.db,token)["name"],"Tester")
+        verified = auth.identify(self.db,token)
+        self.assertEqual(verified["name"],"Tester")
+        with self.assertRaises(auth.ApiError) as denied:
+            auth.change_password(self.db,verified["id"],{"current_password":"test","new_password":"another-test-password"})
+        self.assertEqual(denied.exception.status,403)
+        with self.assertRaises(auth.ApiError) as denied:
+            auth.authenticate(self.db,{"email":"tester@example.org","password":"another-test-password"},False,"localhost")
+        self.assertEqual(denied.exception.status,401)
         with self.assertRaises(auth.ApiError) as err:
             google_auth.complete(self.db,{"state":[state],"code":["test-code"]},state)
         self.assertEqual(err.exception.status,403)
