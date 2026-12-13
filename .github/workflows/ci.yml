@@ -50,6 +50,25 @@ jobs:
           node scripts/test_offline_browser.mjs
           node scripts/test_pages_browser.mjs
           node scripts/test_resume_browser.mjs
+  cloudflare:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false wrangler@4.86.0
+      - name: Exercise Worker and D1 locally
+        run: |
+          ./node_modules/.bin/wrangler d1 execute DB --local --file scripts/cloudflare-schema.sql
+          log="$RUNNER_TEMP/interviewos-worker.log"
+          ./node_modules/.bin/wrangler dev --local --port 8787 > "$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8787/api/health || { cat "$log"; exit 1; }
+          node scripts/test_cloudflare_stage.mjs || { cat "$log"; exit 1; }
   models:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
