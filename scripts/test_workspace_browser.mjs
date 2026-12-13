@@ -255,6 +255,7 @@ try {
   await click("Sign out");
   await heading("Practice dashboard").waitFor();
   await path("history");
+  await heading("Interview history").waitFor();
   assert.equal(
     await page.getByRole("link", { name: "View report" }).count(),
     1,
