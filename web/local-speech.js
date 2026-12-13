@@ -48,7 +48,7 @@ async function getModel() {
     const model = new Vosk.Model(asset('english-0.15.tar.gz'), -1);
     let settled = false;
     const timer = setTimeout(() => ready(false), 120000);
-    function ready(ok) {
+    function ready(ok,detail) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -58,11 +58,11 @@ async function getModel() {
         resolve(model);
       } else {
         model.terminate();
-        reject(new Error('English speech model could not load. Check the download and device memory.'));
+        reject(new Error('English speech model could not load. '+(typeof detail==='string' ? detail.slice(0,340) : 'Check the download and device memory.')));
       }
     }
     model.on('load', message => ready(message.result));
-    model.on('error', () => ready(false));
+    model.on('error', message => ready(false,message.error || message.message));
   })).catch(error => { modelPromise = undefined; throw error; });
   return modelPromise;
 }
