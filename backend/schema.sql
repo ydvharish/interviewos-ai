@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS interview_questions (
     criteria TEXT NOT NULL,
     source TEXT NOT NULL,
     parent_id TEXT,
+    language TEXT NOT NULL DEFAULT 'en',
     UNIQUE(session_id,position)
 );
 CREATE TABLE IF NOT EXISTS interview_answers (

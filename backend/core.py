@@ -13,6 +13,11 @@ from pathlib import Path
 
 from .question_bank import generate
 
+LANGUAGE_PACKS = json.loads((Path(__file__).resolve().parents[1] / 'web' / 'language-bank.json').read_text(encoding='utf-8'))
+
+def language_pack(code):
+    return LANGUAGE_PACKS.get(code) or LANGUAGE_PACKS.get(code.split('-')[0])
+
 COUNTABLE = {"tab_hidden", "fullscreen_exit"}
 ADVISORY = {"focus_loss", "focus_lost", "face_absent", "multiple_faces", "head_turn", "head_pose",
             "low_light", "tracking_uncertain", "camera_disconnected", "microphone_disconnected"}
@@ -30,6 +35,8 @@ class DomainError(ValueError):
 def init_db(conn):
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(Path(__file__).with_name("schema.sql").read_text(encoding="utf8"))
+    if "language" not in {row[1] for row in conn.execute("PRAGMA table_info(interview_questions)")}:
+        conn.execute("ALTER TABLE interview_questions ADD COLUMN language TEXT NOT NULL DEFAULT 'en'")
 
 def connect(path):
     conn = sqlite3.connect(path, isolation_level=None, timeout=10)
@@ -113,8 +120,13 @@ def validate_config(data):
             required = min(count,len(custom))
     if len(custom)<required:
         raise DomainError(422,f"This mix needs {required} custom questions. Supply more or adjust the question count.")
+    languages = _strings(data.get("languages", ["en"]), "Languages", 25, 35)
+    if not languages or any(not re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*", code) for code in languages):
+        raise DomainError(422,"Choose one or more valid interview language codes.")
+    if len({code.lower() for code in languages}) != len(languages):
+        raise DomainError(422,"Each interview language must be distinct.")
     result = {
-        "mode":mode, "max_questions":count,"custom_percent":percent,
+        "languages":languages, "mode":mode, "max_questions":count,"custom_percent":percent,
         "title":_text(data.get("title") or "Practice interview","Title",150,True),
         "role":_text(data.get("role") or "Software engineer","Role",120,True),
         "skills":list(dict.fromkeys(_strings(data.get("skills",[]),"Skills",40,80))),
@@ -146,6 +158,23 @@ def _make_questions(config,custom,required,generated):
         if not isinstance(generated,list): raise DomainError(422,"Generated questions must be a list.")
         for idx,q in enumerate(generated[:n]):
             bank[idx]=_question(q,"ai")
+    visits=defaultdict(int)
+    for index, question in enumerate(bank):
+        code=config["languages"][index % len(config["languages"])]
+        question["language"]=code
+        if question["source"]=="ai" or code.split("-")[0]=="en": continue
+        pack=language_pack(code)
+        if not pack:
+            raise DomainError(422,f"Built-in questions are unavailable for {code}. Use custom questions or an available AI provider.")
+        key=(code,question["skill"])
+        visit=visits[key]
+        visits[key]+=1
+        people=config["category"] in {"behavioral","hr","project-based","resume-based"} or (config["category"]=="mixed" and index%2)
+        pattern=[5,0,1,2,3,4] if people else [0,1,2,3,4,5]
+        ask=pack["questions"][pattern[visit%6]].replace("{s}",question["skill"])
+        level=pack["levels"][["beginner","intermediate","advanced"].index(config["difficulty"])]
+        context=" ("+pack["contexts"][(visit//6-1)%5]+")" if visit>=6 else ""
+        question.update(text=ask+" "+level+context,criteria=[])
     if config["ordering"]=="auto_first": return bank+chosen
     if config["mode"]=="hybrid" and config["ordering"]=="interleave":
         # Distribute the custom quota across exactly count slots, preserving order within each stream.
@@ -157,6 +186,9 @@ def _make_questions(config,custom,required,generated):
     items=chosen+bank
     if config["mode"]=="hybrid" and config["ordering"] in ("random","randomized"):
         random.SystemRandom().shuffle(items)
+        if len(config["languages"]) > 1:
+            ordered=iter(bank)
+            items=[q if q["source"]=="custom" else next(ordered) for q in items]
     return items
 
 def _expire(conn,owner,now):
@@ -181,7 +213,7 @@ def _snapshot(conn,owner,sid):
     row=_read(conn,owner,sid)
     config=json.loads(row["config"])
     questions=[{"id":q["id"],"text":q["text"],"position":q["position"],"skill":q["skill"],"source":q["source"],
-                "answer":q["answer"],"skipped":bool(q["skipped"]),"submitted_at":q["submitted_at"]} for q in _question_rows(conn,sid)]
+                "language":q["language"],"answer":q["answer"],"skipped":bool(q["skipped"]),"submitted_at":q["submitted_at"]} for q in _question_rows(conn,sid)]
     return {**{key:row[key] for key in ("id","status","created_at","updated_at","deadline","paused_at","finished_at","warning_count","reason")},
             "title":config["title"],"config":config,"questions":questions,"total":len(questions),"termination_reason":row["reason"],
             "answered":sum(q["answer"] is not None and not q["skipped"] for q in questions),
@@ -201,8 +233,9 @@ def create_session(conn,owner_id,config,questions=None,session_id=None):
         conn.execute("INSERT INTO interview_sessions(id,owner,config,status,created_at,updated_at,deadline) VALUES(?,?,?,'active',?,?,?)",
                      (sid,owner_id,json.dumps(config),now,now,now+config["duration_minutes"]*60))
         conn.executemany("""INSERT INTO interview_questions
-            (id,session_id,position,text,skill,expected,criteria,source) VALUES (?,?,?,?,?,?,?,?)""",
-            [(str(uuid.uuid4()),sid,i,q["text"],q["skill"],q["expected_answer"],json.dumps(q["criteria"]),q["source"]) for i,q in enumerate(chosen)])
+            (id,session_id,position,text,skill,expected,criteria,source,language) VALUES (?,?,?,?,?,?,?,?,?)""",
+            [(str(uuid.uuid4()),sid,i,q["text"],q["skill"],q["expected_answer"],json.dumps(q["criteria"]),q["source"],
+              q.get("language",config["languages"][i % len(config["languages"])])) for i,q in enumerate(chosen)])
         return _snapshot(conn,owner_id,sid)
 
 def get_session(conn,owner_id,sid):
@@ -263,6 +296,12 @@ def _followup(conn,row,question,text,pending):
     if config["difficulty"]=="beginner": probe="Can you demonstrate that idea with one simple example?"
     if config["difficulty"]=="advanced": probe="Which assumption would break at scale, and how would you test it?"
     follow=f"Following your answer about {question['skill']}: {probe}"
+    languages=config.get("languages",["en"])
+    code=(pending["language"] if pending and config["mode"]!="custom" else languages[(question["position"]+1)%len(languages)])
+    if code.split("-")[0]!="en":
+        pack=language_pack(code)
+        if not pack: return
+        follow=pack["questions"][4].replace("{s}",question["skill"])+" "+pack["levels"][1]
     if config["mode"]=="custom":
         allocated=conn.execute("SELECT COUNT(*) FROM interview_questions WHERE session_id=?",(row["id"],)).fetchone()[0]
         if allocated>=config["max_questions"]:
@@ -271,9 +310,9 @@ def _followup(conn,row,question,text,pending):
         # Temporarily move later indices away from the unique (session,position) range.
         conn.execute("UPDATE interview_questions SET position=-position-1 WHERE session_id=? AND position>=?",(row["id"],position))
         conn.execute("UPDATE interview_questions SET position=-position WHERE session_id=? AND position<0",(row["id"],))
-        conn.execute("""INSERT INTO interview_questions(id,session_id,position,text,skill,source,parent_id,expected,criteria)
-                    VALUES(?,?,?,?,?,'followup',?,'','[]')""",
-                     (str(uuid.uuid4()),row["id"],position,follow,question["skill"],question["id"]))
+        conn.execute("""INSERT INTO interview_questions(id,session_id,position,text,skill,source,parent_id,expected,criteria,language)
+                    VALUES(?,?,?,?,?,'followup',?,'','[]',?)""",
+                     (str(uuid.uuid4()),row["id"],position,follow,question["skill"],question["id"],code))
     elif pending and pending["source"]!="custom":
         conn.execute("UPDATE interview_questions SET text=?,skill=?,source='followup',parent_id=?,expected='',criteria='[]' WHERE id=?",
                      (follow,question["skill"],question["id"],pending["id"]))
@@ -373,7 +412,7 @@ def _tokens(text):
 
 FUNCTION_WORDS = set("a an and as at be by for from in into is it of on or that the their then this to with would".split())
 
-def _local_feedback(q):
+def _local_feedback(q, english_rubric=True):
     """Observable practice signals only. A keyword match cannot establish technical correctness."""
     status="skipped" if q["skipped"] else "unanswered" if q["answer"] is None else "answered"
     criteria=json.loads(q["criteria"])
@@ -383,6 +422,8 @@ def _local_feedback(q):
           "score":None,"evidence":[],"matched_concepts":[],"missing_concepts":[]}
     if status!="answered":
         return {**base,"feedback":"Skipped by the candidate." if status=="skipped" else "No answer was submitted."}
+    if not english_rubric:
+        return {**base,"source":"self-review","feedback":"Review your answer against the question and reference. Automatic local scoring is available for English-only practice."}
     answer=q["answer"].strip()
     tokens=_tokens(answer)
     matched=[c for c in criteria if _tokens(c) and _tokens(c)<=tokens]
@@ -423,7 +464,7 @@ def _report(conn,owner,sid):
     evaluation={entry["question_id"]:entry for entry in json.loads(row["evaluation"] or "[]")}
     questions=[]
     for q in _question_rows(conn,sid):
-        feedback=_local_feedback(q)
+        feedback=_local_feedback(q, all(code.split("-")[0]=="en" for code in config.get("languages",["en"])))
         if q["id"] in evaluation:
             entry=evaluation[q["id"]]
             feedback.update(dimension_scores=entry["dimension_scores"],score=_weighted(entry["dimension_scores"]),

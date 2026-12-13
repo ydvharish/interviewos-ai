@@ -412,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
             previous = next((q for q in updated["questions"] if q["id"]==body.get("question_id")),None)
             if (current and previous and current["source"]=="followup" and
                 previous["position"]+1==current["position"] and updated["config"].get("provider")!="offline"):
-                prompt = {**updated["config"],"question":previous["text"],"answer":previous["answer"],"skill":previous["skill"]}
+                prompt = {**updated["config"],"question":previous["text"],"answer":previous["answer"],"skill":previous["skill"],"question_language":current["language"]}
                 generated = engine.generate(owner,sid,"followup:"+previous["id"],"followup",prompt)
                 if generated["available"]:
                     updated = core.replace_next_auto(db,owner,sid,current["id"],generated["data"])
