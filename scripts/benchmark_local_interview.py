@@ -66,8 +66,10 @@ def measure_session(request, database):
                            "failure_reason":outcome.get("reason","")})
     measured = [op for op in operations if type(op["input_tokens"]) is int and type(op["output_tokens"]) is int]
     all_metered = bool(operations) and len(measured)==len(operations)
-    known_input = sum(op["input_tokens"] for op in measured)
-    known_output = sum(op["output_tokens"] for op in measured)
+    inputs = [op["input_tokens"] for op in operations if type(op["input_tokens"]) is int]
+    outputs = [op["output_tokens"] for op in operations if type(op["output_tokens"]) is int]
+    known_input = sum(inputs)
+    known_output = sum(outputs)
     model_called = any(op["provider"]=="ollama" and op["finished"]
                        and op["input_tokens"]>0 and op["output_tokens"]>0 for op in measured)
     passed = persisted and model_called
@@ -79,9 +81,10 @@ def measure_session(request, database):
         "evaluation_source":report["source"],"evaluation_notice":state.get("evaluation_notice",""),
         "practice_score":report.get("overall_score"),"elapsed_seconds":elapsed,
         "model_operations":len(operations),"metered_operations":len(measured),"all_operations_metered":all_metered,
-        "interview_input_tokens":known_input if all_metered else None,
-        "interview_output_tokens":known_output if all_metered else None,
+        "interview_input_tokens":known_input if operations and len(inputs)==len(operations) else None,
+        "interview_output_tokens":known_output if operations and len(outputs)==len(operations) else None,
         "interview_total_tokens":known_input+known_output if all_metered else None,
+        "measured_input_subtotal":known_input,"measured_output_subtotal":known_output,
         "measured_subtotal_tokens":known_input+known_output,"operations":operations,
     }
 
