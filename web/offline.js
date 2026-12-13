@@ -139,7 +139,7 @@ function finalize(s,status,reason,stamp) {
   s.status = status; s.termination_reason = reason; s.current_question_id = null;
   s.completed_at = stamp; s.updated_at = stamp; s.evaluation_state = "evaluated";
 }
-function expire(s,stamp) {
+export function expire(s,stamp) {
   if (s.status === "active" && stamp >= s.deadline) finalize(s,"completed","time_limit",s.deadline);
   return s;
 }
@@ -248,16 +248,7 @@ function scope(owner) {
     },
     answer:(id,payload) => update(id,(s,stamp) => applyAnswer(s,payload,stamp)),
     event:(id,payload) => update(id,(s,stamp) => applyEvent(s,payload,stamp)),
-    transition:(id,action) => update(id,(s,stamp) => {
-      if (action === "finish" || action === "complete") {
-        if (ACTIVE.has(s.status)) finalize(s,"completed","user_finished",stamp);
-      } else if (action === "pause" && s.status === "active") {
-        s.status = "paused"; s.remaining_seconds = Math.max(0,s.deadline-stamp); s.updated_at = stamp;
-      } else if (action === "resume" && s.status === "paused") {
-        s.status = "active"; s.deadline = stamp+s.remaining_seconds; s.updated_at = stamp;
-      } else fail("This transition is unavailable.",409);
-      return s;
-    }),
+    transition:(id,action) => update(id,(s,stamp) => transition(s,action,stamp)),
     finish(id) { return this.transition(id,"finish"); },
     async report(id) { return makeReport(await this.get(id)); },
     remove:id => transaction(["sessions","drafts"],"readwrite",(tx,req) => {
@@ -266,6 +257,16 @@ function scope(owner) {
       req(store.index("owner").getAll(owner),all => all.filter(row => row.sid===id).forEach(row => store.delete(row.key)));
     })
   };
+}
+export function transition(s,action,stamp = now()) {
+  if (action === "finish" || action === "complete") {
+    if (ACTIVE.has(s.status)) finalize(s,"completed","user_finished",stamp);
+  } else if (action === "pause" && s.status === "active") {
+    s.status = "paused"; s.remaining_seconds = Math.max(0,s.deadline-stamp); s.updated_at = stamp;
+  } else if (action === "resume" && s.status === "paused") {
+    s.status = "active"; s.deadline = stamp+s.remaining_seconds; s.updated_at = stamp;
+  } else fail("This transition is unavailable.",409);
+  return s;
 }
 export const offline = scope(GUEST);
 export async function saveDraft(owner,sid,qid,text) {

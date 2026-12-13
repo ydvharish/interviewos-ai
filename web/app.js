@@ -26,6 +26,7 @@ const demo =
   location.hostname.endsWith(".github.io") ||
   document.querySelector('meta[name="interviewos-mode"]')?.content ===
     "device-only";
+const cloudflareStage = document.querySelector('meta[name="interviewos-mode"]')?.content === "cloudflare-stage";
 const sourceUrl =
   "https://github.com/ydvharish/interviewos-ai/tree/feature/interviewos-ai-platform";
 function localSetupLink() {
@@ -224,7 +225,7 @@ function nav(view) {
     ],
   ];
   $("#nav").innerHTML = sections
-    .filter(([name]) => !demo || name !== "Library")
+    .filter(([name]) => !(demo || cloudflareStage) || name !== "Library")
     .map(
       ([title, list]) =>
         `<div class="navgroup"><span class="sect-label">${title}</span>${list.map(([key, text, glyph]) => `<a class="navlink ${view === key ? "on" : ""}" ${view === key ? 'aria-current="page"' : ""} href="${key === "bank" ? "./manage.html" : "#" + key}">${icon(glyph)}${text}</a>`).join("")}</div>`,
@@ -240,6 +241,7 @@ function nav(view) {
     `<a class="identity" href="#${app.user || demo ? "settings" : "login"}"><span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${app.user ? "Personal account" : "On this device"}</small></span></a>`;
   $("#top-actions").innerHTML =
     `<div class="top-actions">${!navigator.onLine ? badge("Network offline", true) : ""}${demo ? localSetupLink() : app.user ? anchor("Account", "#settings", "ghost tiny", "user") : anchor("Sign in", "#login", "btn secondary tiny", "user")}</div>`;
+  if (cloudflareStage) $(".top>span").textContent = 'Cloudflare test workspace';
   if (demo)
     $(".top>span").innerHTML = '<i class="status-dot"></i> Device-only demo';
   $(".rail").classList.remove("open");
@@ -479,7 +481,7 @@ function modeFields(form) {
   form.elements.strict.disabled = !form.elements.proctoring.checked;
   if (form.elements.strict.disabled) form.elements.strict.checked = false;
   const device = form.elements.provider_mode.value === "device";
-  $("#local-resume").hidden = !device;
+  $("#local-resume").hidden = !device && !cloudflareStage;
   const strictCustom = m === "custom" && form.elements.strict_custom.checked;
   form.elements.followups.disabled = device || strictCustom;
   if (form.elements.followups.disabled) form.elements.followups.checked = false;
@@ -681,7 +683,7 @@ async function setup(mode, id) {
  <button type="button" id="add-language" class="btn secondary tiny" hidden>Add another language</button>
  <p class="help" id="language-help" aria-live="polite"></p></div>
  <div id="resume-fields" class="form-block"><h3>Role and resume</h3><div class="formgrid">
- ${app.user ? field("Saved resume", `<select name="resume_id"><option value="">Use my skills below</option>${resumes.map((r) => `<option value="${esc(r.id)}" ${r.id === current.resume_id ? "selected" : ""}>${esc(r.filename)}</option>`).join("")}</select><small><a class="link" href="#resumes">Manage resumes</a></small>`) : ""}
+ ${app.user && !cloudflareStage ? field("Saved resume", `<select name="resume_id"><option value="">Use my skills below</option>${resumes.map((r) => `<option value="${esc(r.id)}" ${r.id === current.resume_id ? "selected" : ""}>${esc(r.filename)}</option>`).join("")}</select><small><a class="link" href="#resumes">Manage resumes</a></small>`) : ""}
  ${localResumePanel()}
  ${field("Confirmed skills", `<input name="skills" value="${esc((current.skills || []).join(", "))}" maxlength="500" placeholder="Python, SQL, Docker"><small>Separate skills with commas.</small>`)}
  ${field("Job description (optional)", `<textarea name="job_description" maxlength="6000" placeholder="Paste the responsibilities you want to practise.">${esc(current.job_description || "")}</textarea>`, true)}
@@ -699,7 +701,7 @@ async function setup(mode, id) {
            ["device", "Device only · offline"],
            ["local", "Local AI · Ollama"],
            ["cloud", "Cloud AI · configured providers"],
-         ]
+         ].filter(([id]) => !cloudflareStage || ["offline","device"].includes(id))
        : [["device", "Device only · offline"]],
      app.user ? "offline" : "device",
    ),
@@ -1981,7 +1983,7 @@ async function reportPage(sid, local, view) {
       `${date(s.created_at)} · ${s.config?.role || "Practice"} · ${s.config?.difficulty || ""}`,
       anchor("New interview", "#setup", "btn", "plus"),
     ) +
-    `<section class="panel"><div class="sectionhead"><h2>Interview report</h2>${badge(r.partial ? "Partial report" : "Completed report", r.partial)}</div><div class="grid metrics"><div class="metric"><small>Practice score</small><strong>${r.overall_score == null ? "—" : Math.round(r.overall_score) + "%"}</strong></div><div class="metric"><small>Answered</small><strong>${r.answered ?? qs.filter((q) => q.answer && !q.skipped).length}/${qs.length}</strong></div><div class="metric"><small>Duration</small><strong>${Math.ceil((r.duration_seconds || 0) / 60)} min</strong></div></div><p class="help" style="margin-top:12px"><strong>${esc(source)}.</strong> ${esc(r.score_note || (r.overall_score == null ? "Review your transcript and compare your answers with the question references." : ""))}</p><div class="forms-actions">${local ? btn("Download PDF", "pdf", "btn secondary", "download") : `<a class="btn secondary" href="/api/sessions/${encodeURIComponent(sid)}/report.pdf" download>${icon("download")}Download PDF</a>`}${btn("Download transcript", "transcript", "btn secondary", "doc")}${!local && ["groq", "gemini", "ollama", "mock"].includes(s.config?.provider) ? btn("Retry AI feedback", "evaluate", "ghost") : ""}</div></section>
+    `<section class="panel"><div class="sectionhead"><h2>Interview report</h2>${badge(r.partial ? "Partial report" : "Completed report", r.partial)}</div><div class="grid metrics"><div class="metric"><small>Practice score</small><strong>${r.overall_score == null ? "—" : Math.round(r.overall_score) + "%"}</strong></div><div class="metric"><small>Answered</small><strong>${r.answered ?? qs.filter((q) => q.answer && !q.skipped).length}/${qs.length}</strong></div><div class="metric"><small>Duration</small><strong>${Math.ceil((r.duration_seconds || 0) / 60)} min</strong></div></div><p class="help" style="margin-top:12px"><strong>${esc(source)}.</strong> ${esc(r.score_note || (r.overall_score == null ? "Review your transcript and compare your answers with the question references." : ""))}</p><div class="forms-actions">${local || cloudflareStage ? btn("Download PDF", "pdf", "btn secondary", "download") : `<a class="btn secondary" href="/api/sessions/${encodeURIComponent(sid)}/report.pdf" download>${icon("download")}Download PDF</a>`}${btn("Download transcript", "transcript", "btn secondary", "doc")}${!local && ["groq", "gemini", "ollama", "mock"].includes(s.config?.provider) ? btn("Retry AI feedback", "evaluate", "ghost") : ""}</div></section>
  ${scoreBars(r.skills) || scoreBars(r.dimension_scores) ? `<section class="panel"><h2>Performance breakdown</h2>${scoreBars(r.skills)}${scoreBars(r.dimension_scores)}</section>` : ""}
  <section class="panel"><h2>Question review</h2>${qs.map((q, i) => `<details><summary>${i + 1}. ${esc(q.text)}</summary><div class="pills">${badge(q.status || (q.skipped ? "Skipped" : q.answer ? "Answered" : "Unanswered"))}${q.skill ? badge(q.skill) : ""}${q.score == null ? "" : badge(Math.round(q.score) + "%")}</div><p><strong>Your answer</strong></p><p class="answer-text">${esc(q.answer || "No answer submitted.")}</p>${q.feedback ? `<p><strong>Feedback</strong><br>${esc(q.feedback)}</p>` : ""}${q.expected_answer ? `<p><strong>Reference answer</strong><br>${esc(q.expected_answer)}</p>` : ""}${q.missing_concepts?.length ? `<p><strong>Review topics</strong><br>${esc(q.missing_concepts.join(", "))}</p>` : ""}${q.evidence?.length ? `<p><strong>Evidence</strong><br>${esc(q.evidence.join(" "))}</p>` : ""}</details>`).join("")}</section>
  <section class="panel"><h2>Seven-day practice plan</h2><ol class="list">${(r.seven_day_plan || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
@@ -2124,7 +2126,7 @@ function privacy(which) {
         policy ? "Preferences" : "Interview studio",
         policy ? "Privacy and consent" : "How it works",
       ) +
-      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Optional devices</h3><p>Camera previews and optional face tracking run in your browser. Enable the camera, then calibrate your neutral head pose if you want advisory observations. Strict practice ends at five countable warnings. Enabled browser and camera checks can produce warnings. Acoustic observations remain advisory. Camera preview is optional. Camera frames and ambient sound stay on your device. Browser speech service, when explicitly selected, may send microphone audio to the browser vendor.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, saved resume profiles and configurable AI providers.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
+      `<section class="panel privacy"><h2>${policy ? "Device-only practice" : "Your browser is the practice room"}</h2><p class="intro">Choose custom, role-based or hybrid questions, practise by typing or local dictation, then export a self-review report. The built-in question bank works without an AI account.</p><h3>Local data</h3><p>Questions, answers and reports stay in this browser. Export them before clearing site data. After the first successful online load, the workspace can reopen offline.</p><h3>Camera and microphone</h3><p>Camera previews and optional face tracking run in your browser. Enable the camera, then calibrate your neutral head pose if you want advisory observations. Strict practice ends at five countable warnings. Enabled browser and camera checks can produce warnings. Acoustic observations remain advisory. Both devices must be live before starting. Losing either input pauses the interview. Camera frames and ambient sound stay on your device. Browser speech service, when explicitly selected, may send microphone audio to the browser vendor.</p><h3>Full application</h3><p>The self-hosted application adds private accounts, saved resume profiles and configurable AI providers.</p><div class="forms-actions">${anchor("Start practising", "#setup", "btn")}${localSetupLink()}</div></section>`;
     return;
   }
   if (which === "guide" || which === "features") {
@@ -2184,7 +2186,7 @@ async function settings(view) {
     `<section class="panel stack"><h2>Account</h2>${user ? `<form class="stack" id="profile">${field("Display name", `<input name="name" value="${esc(user.name)}" maxlength="100" required>`)}<small>Signed in as ${esc(user.login || user.username || user.email)}.</small><div class="form-status" role="alert"></div><div class="actions"><button class="btn secondary">Save profile</button>${btn("Sign out", "logout", "ghost")}</div></form><details><summary>Change local password</summary><form id="passwordform" class="stack">${field("Current password", '<input type="password" name="current_password" autocomplete="current-password" required>')}${field("New password", '<input type="password" name="new_password" minlength="10" maxlength="256" autocomplete="new-password" required>')}<div class="form-status" role="alert"></div><div><button class="btn secondary">Change password</button></div></form></details>` : `<p class="muted">Guest sessions stay on this device.</p><div>${anchor("Sign in", "#login", "btn secondary")}</div>`}</section>
  ${
    user
-     ? `<section class="panel"><h2>Provider usage</h2>${
+     && !cloudflareStage ? `<section class="panel"><h2>Provider usage</h2>${
          usage
            ? `<p class="intro">Last ${usage.window_hours || 24} hours · ${usage.active_reservations || 0} active reservations</p><div class="pills">${Object.entries(
                usage.providers || {},
