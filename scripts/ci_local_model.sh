@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One opt-in Linux/amd64 smoke test through the production Ollama adapter.
+# Opt-in Linux/amd64 smoke and HTTP interview measurement using one model pull.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -39,7 +39,8 @@ done
 curl --noproxy '*' -fsS --max-time 3 "$OLLAMA_BASE_URL/api/version" >/dev/null
 timeout --kill-after=5s 150s docker exec "$container_id" ollama pull "$model"
 
-timeout --kill-after=5s 75s python3 - "$scratch/ledger.sqlite" "$image" <<'PY'
+smoke_status=0
+timeout --kill-after=5s 75s python3 - "$scratch/ledger.sqlite" "$image" <<'PY' || smoke_status=$?
 import json
 import os
 from contextlib import closing
@@ -96,3 +97,6 @@ report = {
 print("CI_LOCAL_MODEL_RESULT="+json.dumps(report,ensure_ascii=True,sort_keys=True),flush=True)
 raise SystemExit(0 if passed else 1)
 PY
+
+timeout --kill-after=5s 145s python3 -m scripts.benchmark_local_interview
+exit "$smoke_status"
