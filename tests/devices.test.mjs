@@ -27,7 +27,7 @@ test('sustained pose, face absence and multiple faces emit once each', () => {
   for (let i=6200;i<=12400;i+=200) events.push(monitor.update(0,null,i));
   for (let i=12600;i<=16200;i+=200) events.push(monitor.update(2,null,i));
   assert.deepEqual(events.filter(Boolean), [
-    {kind:'head_pose',duration_ms:4000},{kind:'face_absent',duration_ms:5000},
+    {kind:'head_side',duration_ms:4000},{kind:'face_absent',duration_ms:5000},
     {kind:'multiple_faces',duration_ms:3000}
   ]);
 });

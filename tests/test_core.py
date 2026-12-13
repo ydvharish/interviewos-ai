@@ -161,6 +161,21 @@ class InterviewLifecycleTests(unittest.TestCase):
         self.assertEqual(core.get_report(self.db,self.user,s["id"])["answered"],1)
         with self.assertRaisesRegex(core.DomainError,"terminated"): self.answer(s,eid="late")
 
+    def test_current_monitoring_counts_sustained_observations_and_keeps_standard_active(self):
+        with patch.object(core.time,"time",return_value=1000):
+            s=self.create(proctoring=True,strict=False,monitoring_version=2)
+            def emit(kind, key, duration):
+                return core.record_event(self.db,self.user,s["id"],{"kind":kind,"event_id":key,"duration_ms":duration})
+            self.assertEqual(emit("head_down","brief",100)["warning_count"],0)
+            self.assertEqual(emit("background_audio","ambient",5000)["warning_count"],0)
+            self.assertEqual(emit("head_side","side",4000)["warning_count"],1)
+            self.assertEqual(emit("head_side","side",4000)["warning_count"],1)
+            self.assertEqual(emit("focus_lost","window",0)["warning_count"],1)
+        for i,kind in enumerate(["multiple_faces","face_absent","phone_detected","tab_hidden"],1):
+            with patch.object(core.time,"time",return_value=1000+i*10):
+                s=emit(kind,"another-"+str(i),5000)
+        self.assertEqual((s["status"],s["warning_count"]),("active",5))
+
     def test_open_practice_events_never_terminate(self):
         s=self.create(proctoring=True,strict=False)
         for n in range(7):

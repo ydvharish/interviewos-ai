@@ -59,6 +59,23 @@ test("warning cooldown, idempotency, advisory separation and terminal integrity"
   assert.throws(()=>applyAnswer(s,{question_id:"q2",text:"Late",event_id:"late"},51),{status:409});
   assert.equal(makeReport(s).partial,true); assert.equal(makeReport(s).proctoring.warning_count,5);
 });
+test("new monitored practice counts sustained observations and keeps ambiguous sounds separate", () => {
+  for (const strict of [false,true]) {
+    const s=prepareSession({...custom,strict,proctoring:true,monitoring_version:2},0);
+    const warn=(kind,id,t,duration_ms)=>applyEvent(s,{kind,event_id:id,duration_ms},t);
+    warn("head_down","brief",1,300);
+    warn("background_audio","sound",2,5000);
+    assert.equal(s.warning_count,0);
+    warn("head_side","side",5,4000);
+    warn("head_side","side",17,4000);
+    warn("tab_hidden","correlated",6,0);
+    assert.equal(s.warning_count,1);
+    for (const [i,kind] of ["multiple_faces","head_down","phone_detected","tab_hidden"].entries())
+      warn(kind,"next-"+i,20+10*i,5000);
+    assert.equal(s.warning_count,5);
+    assert.equal(s.status,strict ? "terminated" : "active");
+  }
+});
 test("deadline applies before answer acceptance, and advisory practice never increments", () => {
   const s = prepareSession({...custom,proctoring:true,strict:false,duration_minutes:1},100);
   applyEvent(s,{kind:"tab_hidden",event_id:"e"},110); assert.equal(s.warning_count,0);
