@@ -49,3 +49,15 @@ Run the provider contract tests from the repository root and use the live benchm
 python -m unittest discover -s tests -p test_providers.py -v
 python -m scripts.benchmark_ai --provider local
 ```
+
+### Optional one-call Linux smoke test
+
+From the repository root on a disposable Linux/amd64 host with Docker, Python 3.10+, curl and GNU timeout, run:
+
+```sh
+timeout --kill-after=15s 10m bash scripts/ci_local_model.sh
+```
+
+This test pins the official `ollama/ollama:0.6.8` Linux/amd64 image by full manifest digest. It pulls one 398 MB **Qwen2.5 0.5B Instruct Q4_K_M** model, published under **Apache License 2.0**, and checks its manifest against the digest prefix on the model card. The Docker image itself is approximately 1.63 GB compressed. The API listens only on host loopback and cloud AI is disabled. [Docker manifest](https://hub.docker.com/layers/ollama/ollama/0.6.8/images/sha256-6697852aa235e8fb4e1e77cfab9bbf70d51d3760cb0d266e9fb43cf2b8e44f66?tab=layers) · [Ollama model and license](https://ollama.com/library/qwen2.5:0.5b-instruct-q4_K_M) · [Original Qwen model card](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
+
+The production adapter receives one synthetic testing question and answer. A pass requires validated question and skill fields, exactly one completed ledger claim and positive provider-reported input and output token counts. The `CI_LOCAL_MODEL_RESULT=` log line records the generated question, complete model digest, usage and elapsed time from the start of generation through adapter validation, excluding downloads. A single sample validates wiring and metering. Evaluation quality and per-interview capacity require separate measurements. On exit the script removes its container, anonymous volumes and temporary ledger.
