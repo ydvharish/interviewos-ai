@@ -1,16 +1,19 @@
 # Browser acceptance tests
 
-Both browser suites use Playwright, an isolated Chromium profile and synthetic data. They do not sign into GitHub, use personal browser data, contact an AI provider or require an API key. The workspace suite starts a production app instance with a temporary SQLite database. Closing the suite discards the database and browser profile.
+The browser suites use Playwright, an isolated Chromium profile and synthetic data. They do not sign into GitHub, use personal browser data, contact an AI provider or require an API key. The workspace suite starts a production app instance with a temporary SQLite database. Closing the suite discards the database and browser profile.
 
 ## Run locally or in CI
 
-From the repository root, with Python 3.11 or later and Node.js 20 or later installed:
+From the repository root, with Python 3.13 or 3.14 and Node.js 22 installed:
 
 ```sh
 npm install --no-save --package-lock=false playwright
 npx playwright install chromium
 node scripts/test_workspace_browser.mjs
+python scripts/install_resume_assets.py
 node scripts/test_pages_browser.mjs
+node scripts/test_offline_browser.mjs
+node scripts/test_resume_browser.mjs
 ```
 
 Set `UI_BROWSER` to a Chrome executable to use an existing installation. Set `UI_PW` to an existing Playwright installation when it is installed outside the project. Set `PYTHON` to choose a Python executable. The optional `UI_SCREENSHOT` variable gives an output path for the initial guest dashboard. The README screenshot was captured from the app with an empty synthetic profile.
