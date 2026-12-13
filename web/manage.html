@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Question library · InterviewOS</title><link rel="stylesheet" href="./manage.css"></head>
+<body><header><a href="./" class="brand">InterviewOS<span> / Workspace</span></a><a href="./">Back to dashboard ↗</a></header>
+<main><div class="title"><div><p class="eyebrow">Practice workspace</p><h1>Question library</h1><p>Build a reusable set of questions and take it into your next interview.</p></div><button id="new">New bank</button></div>
+<p id="status" role="status"></p><section class="layout"><aside><h2>Your banks</h2><div id="banks"></div></aside>
+<form id="editor"><label>Bank name<input id="name" maxlength="100" required placeholder="Backend interview"></label><div class="toolbar"><h2>Questions</h2><label class="upload">Import CSV or JSON<input type="file" id="import" accept=".csv,.json"></label></div><div id="questions"></div>
+<button type="button" id="add" class="secondary">Add question</button><div class="actions"><button>Save bank</button><button type="button" id="practice" class="secondary">Practise this set</button><button type="button" id="delete" class="danger">Delete bank</button></div></form></section>
+<section class="account"><h2>Account data</h2><button id="export" class="secondary">Download my data</button><pre id="usage" hidden></pre></section></main><script type="module" src="manage.js"></script></body></html>
