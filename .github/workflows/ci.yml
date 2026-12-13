@@ -59,7 +59,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save --package-lock=false wrangler@4.86.0
+      - run: npm install --no-save --package-lock=false wrangler@4.173.1
       - name: Exercise Worker and D1 locally
         run: |
           ./node_modules/.bin/wrangler d1 execute DB --local --file scripts/cloudflare-schema.sql
