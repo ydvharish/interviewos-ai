@@ -241,7 +241,7 @@ function nav(view) {
     `<a class="identity" href="#${app.user || demo ? "settings" : "login"}"><span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span><strong>${esc(name)}</strong><small>${app.user ? "Personal account" : "On this device"}</small></span></a>`;
   $("#top-actions").innerHTML =
     `<div class="top-actions">${!navigator.onLine ? badge("Network offline", true) : ""}${demo ? localSetupLink() : app.user ? anchor("Account", "#settings", "ghost tiny", "user") : anchor("Sign in", "#login", "btn secondary tiny", "user")}</div>`;
-  if (cloudflareStage) $(".top>span").textContent = 'Cloudflare test workspace';
+  if (cloudflareStage) $(".top>span").textContent = 'Cloudflare workspace';
   if (demo)
     $(".top>span").innerHTML = '<i class="status-dot"></i> Device-only demo';
   $(".rail").classList.remove("open");
