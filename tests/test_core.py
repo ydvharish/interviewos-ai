@@ -68,6 +68,23 @@ class InterviewLifecycleTests(unittest.TestCase):
         self.assertEqual((s["status"],s["total"]),("completed",4))
         self.assertEqual([q["text"] for q in s["questions"] if q["source"]=="custom"],["First question?","Second question?"])
 
+    def test_duplicate_ai_followup_keeps_local_prompt_and_stale_reply_is_ignored(self):
+        s=self.create(skills=["SQL"],max_questions=4,followups=True)
+        s=self.answer(s)
+        original=s["questions"][0]["text"]
+        pending=s["current_question_id"]
+        local=s["questions"][1]["text"]
+        for candidate in (original, "  "+original.upper().replace(" ", "   ").replace(".", "!")+"?!",
+                          s["questions"][2]["text"]):
+            saved=core.replace_next_auto(self.db,self.user,s["id"],pending,{"text":candidate,"skill":"SQL"})
+            self.assertEqual(saved["questions"][1]["text"],local)
+        fresh="Which two metrics would let you distinguish lock contention from a poor query plan?"
+        changed=core.replace_next_auto(self.db,self.user,s["id"],pending,{"text":fresh,"skill":"SQL"})
+        self.assertEqual(changed["questions"][1]["text"],fresh)
+        advanced=self.answer(changed,eid="followup-answer")
+        stale=core.replace_next_auto(self.db,self.user,s["id"],pending,{"text":"What changed since then?","skill":"SQL"})
+        self.assertEqual(stale,advanced)
+
     def test_retry_after_completion_is_idempotent(self):
         session=self.create(max_questions=1)
         first=self.answer(session)
