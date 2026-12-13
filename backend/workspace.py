@@ -39,7 +39,7 @@ def bank(row):
 
 def export_account(db, user):
     owner = user["id"]
-    result = {"format_version": 1, "profile": {k: user[k] for k in ("id", "email", "name")}}
+    result = {"format_version": 1, "profile": {k: user[k] for k in ("id", "email", "name", "username", "login") if k in user}}
     for key, query in {
         "resumes": "SELECT id,filename,summary,skills,created_at FROM resumes WHERE owner_id=?",
         "consents": "SELECT sid,settings,created_at FROM interview_consents WHERE owner_id=?",

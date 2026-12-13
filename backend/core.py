@@ -21,6 +21,9 @@ def language_pack(code):
 COUNTABLE = {"tab_hidden", "fullscreen_exit"}
 ADVISORY = {"focus_loss", "focus_lost", "face_absent", "multiple_faces", "head_turn", "head_pose",
             "low_light", "tracking_uncertain", "camera_disconnected", "microphone_disconnected"}
+# Eligible observations are debounced in the browser and bounded again on receipt.
+MONITORED_MIN_MS = {"tab_hidden":0, "fullscreen_exit":0, "focus_lost":0, "head_side":2500,
+                    "head_down":2500, "multiple_faces":2000, "face_absent":4000, "phone_detected":1200}
 CLOSED = {"completed", "terminated"}
 WEIGHTS = {"technical_correctness":40,"depth":25,"problem_solving":15,"relevance":10,"clarity":10}
 COOLDOWN_SECONDS = 8
@@ -134,6 +137,9 @@ def validate_config(data):
         "category":_choice(data.get("category","technical"),"category",{"technical","behavioral","hr","project-based","resume-based","scenario-based","mixed"}),
         "duration_minutes":_integer(data.get("duration_minutes",30),"Duration",1,180),
         "max_followups":followup_limit,
+        "monitoring_version":_integer(data.get("monitoring_version",1),"Monitoring version",1,2),
+        "voice_silence_ms":_integer(data.get("voice_silence_ms",2500),"Answer silence interval",1000,10000),
+        "voice_answer_seconds":_integer(data.get("voice_answer_seconds",90),"Answer time limit",15,300),
         "ordering":_choice(data.get("ordering","sequential"),"ordering",{"sequential","random","randomized","interleave","custom_first","auto_first"}),
     }
     for key,default in (("strict_custom",True),("followups",False),("proctoring",False),("strict",False)):
@@ -368,7 +374,7 @@ def replace_next_auto(conn,owner_id,sid,original_id,question):
 
 def record_event(conn,owner_id,sid,payload):
     eid=_text(payload.get("event_id"),"Event ID",128,True)
-    kind=_choice(payload.get("kind"),"event",COUNTABLE|ADVISORY)
+    kind=_choice(payload.get("kind"),"event",COUNTABLE|ADVISORY|set(MONITORED_MIN_MS)|{"background_audio","speech_during_quiet_interval"})
     occurred=payload.get("occurred_at")
     if occurred is not None and (type(occurred) not in (float,int) or not math.isfinite(occurred)):
         raise DomainError(422,"Event timestamp must be numeric.")
@@ -386,12 +392,15 @@ def record_event(conn,owner_id,sid,payload):
         config=json.loads(row["config"])
         if not config["proctoring"]: raise DomainError(409,"Monitoring is off for this interview.")
         last=conn.execute("SELECT MAX(received_at) FROM proctoring_events WHERE session_id=? AND counted=1",(sid,)).fetchone()[0]
-        counted=kind in COUNTABLE and config["strict"] and (last is None or now-last>=COOLDOWN_SECONDS)
+        eligible=kind in COUNTABLE and config["strict"]
+        if config.get("monitoring_version")==2:
+            eligible=kind in MONITORED_MIN_MS and (duration or 0)>=MONITORED_MIN_MS[kind]
+        counted=eligible and (last is None or now-last>=COOLDOWN_SECONDS)
         if not counted and conn.execute("SELECT COUNT(*) FROM proctoring_events WHERE session_id=?",(sid,)).fetchone()[0]>=500:
             raise DomainError(429,"Monitoring advisory event limit reached.")
         conn.execute("INSERT INTO proctoring_events VALUES(?,?,?,?,?,?,?)",(sid,eid,kind,now,occurred,duration,int(counted)))
         conn.execute("UPDATE interview_sessions SET warning_count=warning_count+?,updated_at=? WHERE id=?",(int(counted),now,sid))
-        if counted and row["warning_count"]==4: _finish(conn,sid,now,"five_warnings","terminated")
+        if counted and config["strict"] and row["warning_count"]==4: _finish(conn,sid,now,"five_warnings","terminated")
         return _snapshot(conn,owner_id,sid)
 
 def delete_session(conn,owner_id,sid):

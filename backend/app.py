@@ -163,7 +163,8 @@ class Handler(BaseHTTPRequestHandler):
         cookies.load(self.headers.get("Cookie",""))
         token = cookies[COOKIE].value if COOKIE in cookies else ""
         if method=="GET" and parts==["auth","options"]:
-            return 200,{"google":google_auth.configured(),"local_registration":self.server.allow_registration}
+            return 200,{"google":google_auth.configured(),"local_registration":self.server.allow_registration,
+                        "registration_identifier":"username" if self.server.public_usernames else "email"}
         if method=="GET" and parts[:2]==["auth","google"]:
             if not google_auth.configured():
                 raise ApiError(503,"Google login has not been configured.")
@@ -190,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
             register = parts[-1] == "register"
             if register and not self.server.allow_registration:
                 raise ApiError(403,"Local registration is disabled for this deployment. Use Google sign-in.")
-            user, token = auth.authenticate(db,self.read_body(),register,self.client_address[0])
+            user, token = auth.authenticate(db,self.read_body(),register,self.client_address[0],self.server.public_usernames)
             self.cookie(token,7*86400)
             return (201 if register else 200), {"user":user}
         user = auth.identify(db,token)
@@ -435,7 +436,12 @@ def build_runtime(port,db_path=None):
     db_path = Path(db_path or os.getenv("INTERVIEWOS_DB") or Path(os.getenv("DATA_DIR",str(ROOT/"data")))/"interviewos.sqlite3")
     db_path.parent.mkdir(parents=True,exist_ok=True)
     with contextlib.closing(auth.connect(db_path)) as db:
-        db.execute("PRAGMA journal_mode=WAL")
+        journal_mode = os.getenv("INTERVIEWOS_SQLITE_JOURNAL","WAL").upper()
+        if journal_mode not in {"WAL","DELETE"}:
+            raise ValueError("INTERVIEWOS_SQLITE_JOURNAL must be WAL or DELETE.")
+        actual = db.execute("PRAGMA journal_mode="+journal_mode).fetchone()[0]
+        if actual.upper() != journal_mode:
+            raise RuntimeError(f"Storage does not support the requested SQLite journal mode {journal_mode}.")
         db.executescript(auth.SCHEMA)
         db.executescript(google_auth.SCHEMA)
         core.init_db(db)
@@ -447,7 +453,10 @@ def build_runtime(port,db_path=None):
     app_origin = os.getenv("APP_ORIGIN","").lower().rstrip("/")
     server.user_locks = [threading.RLock() for _ in range(64)]
     local_origin = not app_origin or urlsplit(app_origin).hostname in {"127.0.0.1","localhost","::1"}
-    server.allow_registration = local_origin
+    server.public_usernames = os.getenv("INTERVIEWOS_PUBLIC_USERNAMES")=="1"
+    if server.public_usernames and not app_origin.startswith("https://"):
+        raise ValueError("Public username registration requires an explicit HTTPS APP_ORIGIN.")
+    server.allow_registration = local_origin or server.public_usernames
     server.origins = {f"http://localhost:{port}",f"http://127.0.0.1:{port}"}
     if app_origin:
         parsed = urlsplit(app_origin)

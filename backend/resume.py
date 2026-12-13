@@ -1,6 +1,7 @@
 """Extract a bounded text profile and allowlisted skills; never persist uploaded bytes."""
 import hashlib
 import io
+import os
 import json
 import pathlib
 import re
@@ -49,7 +50,7 @@ def extract(data, filename):
                 raise ValueError("Invalid header")
             worker = pathlib.Path(__file__).resolve().with_name("pdf_worker.py")
             try:
-                result = subprocess.run([sys.executable,str(worker)],input=data,stdout=subprocess.PIPE,
+                result = subprocess.run([os.environ.get("INTERVIEWOS_PYTHON") or sys.executable,str(worker)],input=data,stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL,timeout=8,check=False,
                                         creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
             except subprocess.TimeoutExpired:

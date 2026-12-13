@@ -91,39 +91,62 @@ def _hash(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=2**15, r=8, p=1, maxmem=64*1024**2)
 
 
-def authenticate(db, body, register, peer):
-    email = string(body.get("email"), "Email", 254, 3).casefold()
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+def public_profile(row):
+    login = row["email"]  # Existing databases use this unique column for the login identifier.
+    has_email = "@" in login
+    return {"id":row["id"], "name":row["name"], "login":login,
+            "email":login if has_email else None, "username":None if has_email else login}
+
+
+def authenticate(db, body, register, peer, username_registration=False):
+    if register:
+        field = "username" if username_registration else "email"
+        raw = body.get(field)
+    else:
+        raw = body.get("login", body.get("username", body.get("email")))
+    login = string(raw, "Login", 254, 3).lower()
+    handle = re.fullmatch(r"[a-z][a-z0-9_-]{2,31}", login, flags=re.ASCII)
+    email = re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", login)
+    if register and username_registration and not handle:
+        raise ApiError(422, "Use 3–32 letters, digits, underscores or hyphens, starting with a letter.")
+    if register and not username_registration and not email:
         raise ApiError(422, "Enter a valid email address.")
+    if not register and not (handle or email):
+        raise ApiError(422, "Enter a username or email.")
+    if email:
+        login = login.casefold()
     password = body.get("password")
     if not isinstance(password, str) or not 1 <= len(password) <= 256:
         raise ApiError(422, "Enter a password of up to 256 characters.")
     throttle(db, "auth/ip/"+peer, 40, 900)
-    throttle(db, "auth/account/"+email, 12, 600)
+    throttle(db, "auth/account/"+login, 12, 600)
     if register:
         if len(password) < 10:
             raise ApiError(422, "Use at least 10 characters for your password.")
-        name = string(body.get("name") or email.split("@")[0], "Display name", 100, 1)
+        name = string(body.get("name") or login.split("@")[0], "Display name", 100, 1)
+        if username_registration:
+            throttle(db,"signup/ip/"+peer,8,86400)
+            throttle(db,"signup/total",100,86400)
         salt = secrets.token_bytes(16)
         encoded = base64.b64encode(salt + _hash(password, salt)).decode()
         try:
             db.execute("INSERT INTO users VALUES(?,?,?,?,?)",
-                       (str(uuid.uuid4()),email,name,encoded,int(time.time())))
+                       (str(uuid.uuid4()),login,name,encoded,int(time.time())))
         except sqlite3.IntegrityError:
             raise ApiError(409, "This login is unavailable.") from None
-    row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    row = db.execute("SELECT * FROM users WHERE email=?", (login,)).fetchone()
     if not register:
         stored = base64.b64decode(row["password_hash"]) if row else bytes(80)
         actual = _hash(password, stored[:16])
         google_only = bool(row and db.execute("SELECT 1 FROM google_accounts WHERE owner_id=?", (row["id"],)).fetchone())
         if not hmac.compare_digest(actual, stored[16:]) or row is None or google_only:
-            raise ApiError(401, "Email or password is incorrect.")
+            raise ApiError(401, "Login or password is incorrect.")
     token = secrets.token_urlsafe(36)
     now = int(time.time())
     with transaction(db):
         db.execute("DELETE FROM user_tokens WHERE expires_at <= ?", (now,))
         db.execute("INSERT INTO user_tokens VALUES(?,?,?)", (digest_token(token),row["id"],now+7*86400))
-    return {k:row[k] for k in ("id","email","name")}, token
+    return public_profile(row), token
 
 
 def digest_token(value):
@@ -135,7 +158,7 @@ def identify(db, token):
                          WHERE t.digest=? AND t.expires_at>?""", (digest_token(token),int(time.time()))).fetchone()
     if not data:
         raise ApiError(401, "Sign in to access your workspace.")
-    return dict(data)
+    return public_profile(data)
 
 
 def change_password(db,owner,body):
