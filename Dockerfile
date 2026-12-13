@@ -1,8 +1,8 @@
 FROM python:3.13-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8000 DATA_DIR=/data
-COPY requirements.txt .
-RUN pip install --disable-pip-version-check --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements.lock ./
+RUN pip install --disable-pip-version-check --no-cache-dir -c requirements.lock -r requirements.txt
 COPY backend/ backend/
 COPY web/ web/
 COPY scripts/ scripts/

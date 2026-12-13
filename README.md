@@ -2,6 +2,8 @@
 
 A mock-interview workspace for practising a role, rehearsing your own questions, or working through a résumé. Device-only practice needs no account or API key. The full application adds résumé uploads, reusable question banks, account history and optional model providers.
 
+[Launch the public practice demo](https://ydvharish.github.io/interviewos-ai/) · [Review the implementation](https://github.com/ydvharish/interviewos-ai/pull/1)
+
 ![InterviewOS practice dashboard and the three interview modes](docs/dashboard.png)
 
 ## Start an interview
