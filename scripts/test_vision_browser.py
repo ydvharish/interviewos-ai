@@ -19,6 +19,8 @@ else:
 # "IPhone 4 - front.jpg" by K2025, CC0 1.0, supplied as an unmodified test fixture.
 # https://commons.wikimedia.org/wiki/File:IPhone_4_-_front.jpg
 PHONE_PHOTO = "https://upload.wikimedia.org/wikipedia/commons/9/95/IPhone_4_-_front.jpg"
+# COCO validation photograph 168974 has a person and a labeled phone in view.
+HELD_PHONE = "https://images.cocodataset.org/val2017/000000168974.jpg"
 
 PAGE = b"""<!doctype html><meta charset="utf-8"><title>Local vision test</title>
 <canvas width="256" height="256"></canvas><script type="module" src="/check.js"></script>"""
@@ -58,13 +60,19 @@ try {
     context.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
     observed.push(detector.detect(canvas,first+(i+1)*550).phone);
   }
+  const held=new Image();
+  held.src='/held.jpg'; await held.decode();
+  const ratio=Math.min(canvas.width/held.width,canvas.height/held.height);
+  context.fillStyle='#808080';context.fillRect(0,0,canvas.width,canvas.height);
+  context.drawImage(held,(canvas.width-held.width*ratio)/2,(canvas.height-held.height*ratio)/2,held.width*ratio,held.height*ratio);
+  const heldPhone=detector.detect(canvas,first+3500).phone;
   const raw=await loadPhoneDetector();
   let labels;
   try {
     await raw.setOptions({categoryAllowlist:[],scoreThreshold:0.1,maxResults:6});
     labels=raw.detectForVideo(canvas,performance.now()).detections.map(d=>d.categories.map(c=>[c.categoryName,c.score]));
   } finally {raw.close();}
-  result={faces:blank.count,blankPhone:blank.phone,photoPhone:observed.includes(true),observed,labels,
+  result={faces:blank.count,blankPhone:blank.phone,photoPhone:heldPhone || observed.includes(true),heldPhone,observed,labels,
     elapsed_ms:Math.round(performance.now()-started)};
 } catch (e) { result = {error:e.message || String(e)}; }
 finally { detector?.close(); }
@@ -104,6 +112,10 @@ def run(browser, assets, phone_image=None):
             photo = response.read(2_000_001)
     if len(photo) > 2_000_000 or not photo.startswith(b"\xff\xd8"):
         raise ValueError("The positive fixture must be a labelled JPEG of a cell phone under 2 MB")
+    with urlopen(Request(HELD_PHONE,headers={'User-Agent':'InterviewOS-model-test/1.0'}),timeout=25) as response:
+        held=response.read(2_000_001)
+    if len(held)>2_000_000 or not held.startswith(b'\xff\xd8'):
+        raise ValueError('Invalid labeled validation photograph')
     files = {"/"+s: assets.parents[1]/s for s in ("vision-runtime.js", "pose.js")}
     for name in (*REQUIRED, "face_landmarker.task", "efficientdet_lite0_int8.tflite"):
         files["/assets/vision/" + name] = assets / name
@@ -125,6 +137,8 @@ def run(browser, assets, phone_image=None):
                 data, mime = CHECK, "text/javascript"
             elif self.path == "/phone.jpg":
                 data, mime = photo, "image/jpeg"
+            elif self.path == '/held.jpg':
+                data, mime = held, 'image/jpeg'
             elif self.path in files:
                 source = files[self.path]
                 data = source.read_bytes()

@@ -102,7 +102,7 @@ def verify_recognition(browser, fixture):
         with ThreadingHTTPServer(("127.0.0.1",0),Handler) as server:
             thread=threading.Thread(target=server.serve_forever,daemon=True)
             thread.start()
-            args=[browser,"--headless=new","--disable-extensions","--disable-background-networking",
+            args=[browser,"--headless=new","--enable-logging=stderr","--disable-extensions","--disable-background-networking",
                   "--disable-component-update","--no-first-run","--autoplay-policy=no-user-gesture-required",
                   "--use-fake-ui-for-media-stream","--use-fake-device-for-media-stream",
                   "--use-file-for-fake-audio-capture="+str(wav),"--user-data-dir="+str(Path(temp)/"chromium"),
@@ -126,7 +126,7 @@ def verify_recognition(browser, fixture):
                 thread.join(2)
             if not received or not received[0].get("ok"):
                 diagnostic=log.read_text(encoding="utf-8",errors="replace")
-                print("\n".join(line[:500] for line in diagnostic.splitlines() if re.search("CONSOLE|wasm|Worker",line,re.I))[-3000:])
+                print("\n".join(line[:650] for line in diagnostic.splitlines() if re.search("CONSOLE|wasm|Worker|policy|model|kaldi",line,re.I))[-6500:])
                 raise RuntimeError(received[0] if received else "Browser returned no speech result before timeout")
             result=received[0]
             if PHRASE not in result["transcript"] or not result["all_tracks_ended"]:
