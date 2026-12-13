@@ -50,6 +50,19 @@ jobs:
           node scripts/test_offline_browser.mjs
           node scripts/test_pages_browser.mjs
           node scripts/test_resume_browser.mjs
+  public-smoke:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/interviewos-ai-platform' && startsWith(github.event.head_commit.message, '[verify-public]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --package-lock=false playwright@1.62.1
+      - run: node scripts/test_cloudflare_public.mjs
+        env:
+          UI_BROWSER: /usr/bin/google-chrome
   cloudflare:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
