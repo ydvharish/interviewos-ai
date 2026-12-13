@@ -6,22 +6,23 @@ Candidates choose the monitoring settings before the interview. With monitoring 
 
 | Observation | Monitored practice | Strict practice |
 | --- | --- | --- |
-| The interview tab becomes hidden | Log an advisory event | Eligible for one warning |
-| The candidate exits a fullscreen session they previously entered | Log an advisory event | Eligible for one warning |
-| The window loses focus for one second while the tab stays visible | Advisory | Advisory |
-| Camera detection reports a sustained head turn, absent face or multiple faces | Advisory | Advisory |
+| The interview tab becomes hidden | Eligible for one warning | Eligible for one warning |
+| The candidate exits a fullscreen session they previously entered | Eligible for one warning | Eligible for one warning |
+| The window loses focus for one second while the tab stays visible | Eligible for one warning | Eligible for one warning |
+| Sustained head turn or downward tilt, absent face, multiple faces or visible phone | Eligible for one warning | Eligible for one warning |
+| Head roll, sound or speech activity during a monitored quiet interval | Advisory | Advisory |
 | A camera or microphone disconnects during the corresponding device operation | Device status or advisory | Device status or advisory |
 | The candidate declines device permission or skips calibration | Continue with text | Continue with text |
 
 Entering fullscreen is optional. The room observes changes after entry. Switching tabs can trigger several browser events. The client groups linked visibility and fullscreen changes within 1.5 seconds. The session engine applies an eight-second cooldown across countable events. Returning to a tab alone doesn't count.
 
-The room shows the warning count and identifies the event for warnings one through three. Warning four tells the candidate that the next countable event ends the interview. At warning five, the session moves to `terminated`, preserves previously submitted answers and rejects new submissions. The interface opens the report and releases active media resources on room exit. Unanswered questions are identifiable in the report. Monitoring has no weight in the answer-quality score.
+The room shows the warning count and identifies the event for warnings one through three. Warning four tells the candidate that the next countable event ends the interview. In strict practice only, at warning five, the session moves to `terminated`, preserves previously submitted answers and rejects new submissions. The interface opens the report and releases active media resources on room exit. Unanswered questions are identifiable in the report. Monitoring has no weight in the answer-quality score.
 
 ## What calibration measures
 
-1. On the device-check screen, enable the camera to see a local preview. If the optional model assets are installed, select **Calibrate head pose** and look forward in a comfortable position.
+1. On the device-check screen, enable the camera to see a local preview. If the optional model assets are installed, look forward during automatic calibration or select **Calibrate head pose** in a comfortable position.
 2. Seven consecutive frames with one stable face establish the neutral pose. The calibration restarts its sample window when an axis moves more than seven degrees from the first sample. After ten seconds without a stable sample, the candidate can retry or proceed with the interview.
-3. During monitored practice, the detector looks for up to two faces. Smoothing reduces small changes between frames. An observation must persist for the duration below to produce one advisory. A new observation window is required before the same condition can generate another advisory.
+3. During monitored practice, the detector looks for up to two faces. Smoothing reduces small changes between frames. An observation must persist for the duration below to produce one observation. A new observation window is required before the same condition can generate another observation.
 
 | Calibrated camera observation | Continuous duration |
 | --- | --- |
@@ -29,6 +30,9 @@ The room shows the warning count and identifies the event for warnings one throu
 | Relative pitch or roll exceeds 25 degrees | 4 seconds |
 | No face detected | 5 seconds |
 | More than one face detected | 3 seconds |
+| A phone appears repeatedly in the object detector | 2 seconds |
+
+A downward head tilt and a phone in frame are separate observations. Quiet-interval speech activity does not establish who spoke. Monitoring settings on older sessions retain their original warning policy.
 
 Thresholds can be adjusted through the device module's `thresholds` option. Gaps between samples longer than 800 milliseconds reset the observation window. All angles refer to estimated head orientation. The model has no neck sensor. Lighting, camera placement and glasses can change its output.
 

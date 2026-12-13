@@ -32,3 +32,7 @@ Use a machine you already control with persistent storage, HTTPS, and an approve
 ## Data retention
 
 The host operator can preview a cleanup with `python -m scripts.retention data/interviewos.sqlite3 --days 30`. Add `--apply` only for a retention policy the operator has decided to enact. The script removes old finished interviews, including dependent answers and events. Account deletion and browser-local deletion are separate user actions.
+
+## Free account-backed portfolio hosting
+
+Use the [PythonAnywhere deployment guide](PYTHONANYWHERE.md) for a single-worker HTTPS website with persistent SQLite, opt-in username registration and optional Google OAuth.

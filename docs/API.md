@@ -15,7 +15,7 @@ Open <http://127.0.0.1:8000/>. Data is stored in `data/interviewos.sqlite3`. Set
 |---|---|---|
 | GET | /api/health | Checks SQLite and returns service status. |
 | GET | /api/auth/options | Returns Google availability and local registration availability. |
-| POST | /api/auth/register | Local registration. Body contains email, password of 10–256 characters and optional name. |
+| POST | /api/auth/register | Registration takes password (10–256 characters), optional name, plus email on loopback or username for operator-enabled HTTPS username registration. |
 | POST | /api/auth/login | Email and password. Starts a seven-day HttpOnly session. |
 | GET | /api/auth/google | Starts configured Google login with a browser redirect. |
 | GET | /api/auth/me | Returns the current user; signed-out clients receive HTTP 401. |

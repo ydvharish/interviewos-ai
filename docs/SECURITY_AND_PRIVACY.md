@@ -10,7 +10,7 @@
 | Job description and selected skills | Local interview configuration | Raw résumé documents and full job descriptions stay outside the generated provider question prompt. Interview deletion removes its configuration. |
 | Interview questions, answers and reports | Owner-scoped SQLite records; submitted excerpts can go to a consented AI provider | Delete a session or account to remove its records. Include local backups in the operator's retention policy. |
 | Webcam data | Browser-side analysis | Local measurements produce event categories and durations. The server does not receive video or landmark arrays. |
-| Audio | Browser memory; a selected, manually submitted clip goes to the configured cloud or local transcription service | The application handles bounded audio in memory. A provider may apply independent retention terms. |
+| Audio | Default hands-free recognition and quiet-interval audio analysis run on the device. Optional browser speech can send audio to the browser vendor with consent. A manually submitted clip goes to the selected transcription service | The application handles bounded audio in memory. A provider may apply independent retention terms. |
 | Device-only sessions, drafts and cached UI | Browser storage | Export or clear device data in Settings. Clearing the server account and deleting browser storage are separate operations. |
 | AI quota and usage | Provider ledger and local SQLite bookkeeping | Content-bearing cached results are cleared on erasure; deidentified aggregate-use inputs can remain to enforce shared budgets. |
 | Downloaded exports and reports | The candidate's chosen download location | Downloaded copies are controlled by the recipient. |

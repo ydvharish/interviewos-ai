@@ -1,16 +1,36 @@
 # Camera, voice and practice rules
 
-Camera and microphone access starts after an explicit user action on HTTPS or localhost. Candidates can complete a text interview with both devices disabled. A strict practice room can observe a hidden tab or the exit from an active fullscreen session. Browsers allow the user to switch tabs and exit fullscreen. The client never reads the clipboard.
+Choose monitoring during setup and grant device permissions in your browser. A camera preview can work even when the detection models are missing. The interview room reports separate states for the camera, face tracking and phone detection. A text interview works without camera or microphone access.
 
-## Local face tracking
+## Install the camera models
 
-From the repository root, run `python scripts/install_vision.py` once with internet access. The script fetches MediaPipe Tasks Vision 0.10.22-rc.20250304 from npm, checks its SHA-512 against the version's registry integrity, then checks Google's version 1 model against SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. The browser loads the matched JavaScript, WASM and model from the application's own `/assets/vision/` directory. Local model setup is optional for text, voice, fullscreen and camera preview. Supply the installed directory to the static server or include it in the application image.
+Run `python scripts/install_vision.py` from the repository root on a machine with internet access. Serve the resulting `web/assets/vision/` directory alongside the application. The installer downloads the pinned MediaPipe Tasks Vision SDK and WASM from npm and the two models from Google. It checks the package integrity and each model's SHA-256 before copying the files. The browser subsequently loads every vision asset from the application's own origin.
 
-Enable the camera, look forward and calibrate. Seven consecutive frames with one stable face establish the neutral head position. The detector requests up to two faces. It outputs head transformations from a per-device video stream. An exponential filter smooths rotations relative to neutral. Defaults trigger advice after continuous relative yaw over 30°, pitch/roll over 25° for four seconds, no face for five seconds, or multiple faces for three seconds. A capture gap resets the duration. Detection and tracking confidence thresholds are 0.65. The numerical thresholds support experimentation only. An angle or face count does not establish why a person moved or who is present.
+| Model | Version and purpose | Expected SHA-256 |
+| --- | --- | --- |
+| MediaPipe Face Landmarker | Float16, version 1, face count and head rotation | `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff` |
+| EfficientDet-Lite0 | Int8, version 1, COCO cell-phone classification | `0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb` |
 
-Frames run sequentially in a local worker when supported. The sample interval increases on slow devices. A throttled local main-thread path handles worker initialization failures. Trackers release their resources on exit. No frame, image, face landmark, neutral pose or biometric template is uploaded or stored. Only event type, duration and event identifier are available to the session event handler. Permission denial, device loss, camera signals and window blur are advisory. Strict practice warnings use objective browser events and the server controls the count.
+The SDK is pinned to `0.10.22-rc.20250304`. The installer includes the notices supplied with its npm package. Review the applicable model terms before redistributing model binaries. [Google Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js) · [Google Object Detector](https://developers.google.com/edge/mediapipe/solutions/vision/object_detector) · [EfficientDet-Lite0 model files and checksums](https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0)
 
-The SDK installer copies notices from the npm package. Review component model cards and applicable terms before redistributing assets. The SDK is distributed under Apache-2.0. The linked model cards state Apache-2.0 for FaceMesh V2 and Blendshape V2. The installer downloads the model from the publisher onto the operator's machine. [Google Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js) · [FaceMesh model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf) · [Blendshape model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Blendshape%20V2.pdf)
+## Calibrate and monitor
+
+Select **Enable camera**, face forward comfortably and keep still for about a second. Enabling monitoring starts calibration automatically once a camera preview exists. Seven consecutive stable samples establish the neutral head position. The manual calibration action can establish a fresh baseline after moving the device. If there is no stable face within ten seconds, the room reports that it is waiting. Face-count events can still be observed, and head direction becomes available when a stable baseline is acquired.
+
+| Observation | Detector rule | Sustained time |
+| --- | --- | --- |
+| Head turned sideways | Relative yaw exceeds 30 degrees | 4 seconds |
+| Head tilted down | Downward pitch exceeds 25 degrees from baseline | 4 seconds |
+| Other head rotation | Upward pitch or roll exceeds 25 degrees | 4 seconds |
+| Face out of view | Detector returns zero faces | 5 seconds |
+| More than one face | Detector returns two faces | 3 seconds |
+| Visible phone | EfficientDet repeatedly classifies a cell phone at confidence 0.55 or higher | 2 seconds |
+
+Phone classification runs at most about twice per second. Turning or looking down never supplies phone evidence. A device outside the camera's view cannot be detected. Classification errors are possible with small objects, dim lighting and occlusion. All thresholds are experimental. A single continuous observation produces one event, and gaps in sampling reset its duration.
+
+The room shows model-loading and calibration progress. If the phone model is unavailable, face monitoring can continue. If face tracking fails, the candidate can retry calibration or continue with a preview and text. A frozen feed is reported separately from a detector result showing no face. Pausing monitoring stops event collection. Leaving the room releases the camera and its processing resources.
+
+Processing takes place on-device, in a worker where supported. No images, video, landmarks, neutral pose or biometric template are uploaded. A session can record an observation's type, time and duration. Rules for counted warnings, deduplication, termination and device-only practice are described in the [practice monitoring policy](PROCTORING_SYSTEM.md).
 
 ## Voice
 

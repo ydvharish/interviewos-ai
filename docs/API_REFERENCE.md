@@ -7,11 +7,11 @@ All paths below are relative to `/api`. Browser clients send the HttpOnly sessio
 | Method | Path | Input | Successful result |
 |---|---|---|---|
 | GET | /health | Public | 200, status and database health |
-| GET | /auth/options | Public | 200, google and local_registration flags |
+| GET | /auth/options | Public | 200, google, local_registration and registration_identifier |
 | GET | /auth/google | Configured Google identity | 303 redirect and temporary state cookie |
 | GET | /auth/google/callback | Google-issued code, state and matching cookie | 303 to the app and session cookie |
-| POST | /auth/register | email, password, optional name | 201, user and cookie |
-| POST | /auth/login | email, password | 200, user and cookie |
+| POST | /auth/register | email or username (per options), password, optional name | 201, user and cookie |
+| POST | /auth/login | login (username or email), password | 200, user and cookie |
 | GET | /auth/me | Session | 200, {user} |
 | POST | /auth/logout | Session | 200, {ok:true}, cookie revoked |
 | PATCH | /account | name | 200, updated {user} |
@@ -22,7 +22,7 @@ All paths below are relative to `/api`. Browser clients send the HttpOnly sessio
 | GET | /usage | Session | 200, personal provider usage |
 | GET | /admin/usage | Operator ID listed in ADMIN_USER_IDS | 200, counts, database size and provider usage |
 
-Local registration requires a loopback origin. Passwords contain 10–256 characters. Google-only accounts cannot set or use a local password. Existing password identities with a matching email must use their original login method. Account deletion needs a valid session and removes active account records. It retains deidentified provider usage counters for budget enforcement.
+Loopback registration accepts an email-shaped login. On HTTPS, an operator can set INTERVIEWOS_PUBLIC_USERNAMES=1 to allow self-service usernames (3–32 ASCII letters/digits/underscores/hyphens, starting with a letter, case-insensitive). Register using username, and log in with login. The API reports registration_identifier and never treats a username as an email address. Passwords contain 10–256 characters. Google-only accounts cannot set or use a local password. Existing password identities with a matching email must use their original login method. Account deletion needs a valid session and removes active account records. It retains deidentified provider usage counters for budget enforcement.
 
 ## Résumés and question banks
 
