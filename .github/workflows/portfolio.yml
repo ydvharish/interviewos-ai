@@ -7,6 +7,8 @@ on:
       - 'index.html'
       - 'scripts/install_vision.py'
       - 'scripts/install_resume_assets.py'
+      - 'scripts/install_speech.py'
+      - 'scripts/install_vad.py'
       - '.github/workflows/portfolio.yml'
   workflow_dispatch:
 permissions:
@@ -25,9 +27,13 @@ jobs:
           python-version: '3.13'
       - run: python scripts/install_vision.py
       - run: python scripts/install_resume_assets.py
+      - run: python scripts/install_speech.py
+      - run: python scripts/install_vad.py
       - name: Assemble browser-only application
         run: |
-          mkdir -p site
+          mkdir -p site/downloads
+          (cd web/assets && zip -qr "$GITHUB_WORKSPACE/site/downloads/browser-assets.zip" .)
+          (cd site/downloads && sha256sum browser-assets.zip > browser-assets.zip.sha256)
           cp index.html site/
           cp -R web site/web
           rm site/web/manage.html site/web/manage.css site/web/manage.js

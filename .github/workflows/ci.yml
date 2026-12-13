@@ -41,8 +41,12 @@ jobs:
           UI_BROWSER: /usr/bin/google-chrome
           BROWSER_PATH: /usr/bin/google-chrome
         run: |
+          python scripts/install_vad.py
+          node scripts/test_speech_vad.mjs --browser
+          node scripts/test_handsfree_browser.mjs
           python scripts/install_resume_assets.py
           node scripts/test_workspace_browser.mjs
+          UI_IN_PROCESS=1 UI_USERNAME=1 node scripts/test_workspace_browser.mjs
           node scripts/test_offline_browser.mjs
           node scripts/test_pages_browser.mjs
           node scripts/test_resume_browser.mjs
@@ -51,3 +55,8 @@ jobs:
         run: |
           python scripts/install_vision.py
           python scripts/test_vision_browser.py /usr/bin/google-chrome
+      - name: Exercise bundled English speech recognition
+        if: github.event_name == 'pull_request'
+        run: |
+          python scripts/install_speech.py
+          python scripts/test_local_speech_browser.py --browser /usr/bin/google-chrome
