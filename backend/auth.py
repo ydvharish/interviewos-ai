@@ -115,7 +115,8 @@ def authenticate(db, body, register, peer):
     if not register:
         stored = base64.b64decode(row["password_hash"]) if row else bytes(80)
         actual = _hash(password, stored[:16])
-        if not hmac.compare_digest(actual, stored[16:]) or row is None:
+        google_only = bool(row and db.execute("SELECT 1 FROM google_accounts WHERE owner_id=?", (row["id"],)).fetchone())
+        if not hmac.compare_digest(actual, stored[16:]) or row is None or google_only:
             raise ApiError(401, "Email or password is incorrect.")
     token = secrets.token_urlsafe(36)
     now = int(time.time())
@@ -138,6 +139,8 @@ def identify(db, token):
 
 
 def change_password(db,owner,body):
+    if db.execute("SELECT 1 FROM google_accounts WHERE owner_id=?", (owner,)).fetchone():
+        raise ApiError(403,"This account uses Google sign-in. Manage your credentials with Google.")
     new = body.get("new_password")
     old = body.get("current_password")
     if not isinstance(new,str) or not 10 <= len(new) <= 256 or not isinstance(old,str) or len(old)>256:
