@@ -15,7 +15,7 @@ Candidates choose the monitoring settings before the interview. With monitoring 
 | Camera or microphone access is unavailable | Block start or pause the room until both inputs are live | Same requirement |
 | The candidate skips face calibration | Browser checks remain available | Browser checks remain available |
 
-Entering fullscreen is optional. The room observes changes after entry. Switching tabs can trigger several browser events. The client groups linked visibility and fullscreen changes within 1.5 seconds. The session engine applies an eight-second cooldown across countable events. Returning to a tab alone doesn't count.
+Entering fullscreen is optional. The room observes changes after entry. Switching tabs can trigger several browser events. The client groups linked visibility and fullscreen changes within 1.5 seconds. The session engine applies an eight-second cooldown. A confirmed phone can warn immediately after a different event. Repeat phone counts still have an eight-second cooldown. Returning to a tab alone doesn't count.
 
 The room shows the warning count and identifies the event for warnings one through three. Warning four tells the candidate that the next countable event ends the interview. In strict practice only, at warning five, the session moves to `terminated`, preserves previously submitted answers and rejects new submissions. The interface opens the report and releases active media resources on room exit. Unanswered questions are identifiable in the report. Monitoring has no weight in the answer-quality score.
 
@@ -27,11 +27,11 @@ The room shows the warning count and identifies the event for warnings one throu
 
 | Calibrated camera observation | Continuous duration |
 | --- | --- |
-| Relative yaw exceeds 30 degrees | 4 seconds |
+| Relative yaw exceeds 30 degrees | 2.2 seconds of sustained sideways head pose after smoothing |
 | Relative pitch or roll exceeds 25 degrees | 4 seconds |
 | No face detected | 5 seconds |
 | More than one face detected | 3 seconds |
-| A phone appears repeatedly in the object detector | 2 seconds |
+| A phone appears repeatedly in the object detector | Confirm across frames spanning at least 350 ms. Target a visible alert within 2 seconds once tracking is ready. |
 
 A downward head tilt and a phone in frame are separate observations. Quiet-interval speech activity does not establish who spoke. Monitoring settings on older sessions retain their original warning policy.
 
