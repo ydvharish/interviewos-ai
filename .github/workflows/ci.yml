@@ -19,3 +19,25 @@ jobs:
       - run: node --test tests/*.test.mjs
       - run: python scripts/test_devices_browser.py /usr/bin/google-chrome
       - run: docker build -t interviewos:ci .
+      - name: Smoke test the built container
+        run: |
+          docker run -d --name interviewos --publish 127.0.0.1:8000:8000 interviewos:ci
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/health
+          docker stop interviewos
+      - name: Install browser test driver
+        if: github.event_name == 'pull_request'
+        run: npm install --no-save --package-lock=false playwright@1.62.1
+      - name: Run end-to-end Chromium checks
+        if: github.event_name == 'pull_request'
+        env:
+          UI_BROWSER: /usr/bin/google-chrome
+          BROWSER_PATH: /usr/bin/google-chrome
+        run: |
+          node scripts/test_workspace_browser.mjs
+          node scripts/test_offline_browser.mjs
+          node scripts/test_pages_browser.mjs
+      - name: Load and exercise the pinned vision model
+        if: github.event_name == 'pull_request'
+        run: |
+          python scripts/install_vision.py
+          python scripts/test_vision_browser.py /usr/bin/google-chrome
