@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Measure one structured local model response
+      - name: Measure structured generation and a complete local interview
         run: timeout --kill-after=15s 10m bash scripts/ci_local_model.sh
   speech:
     runs-on: ubuntu-latest
