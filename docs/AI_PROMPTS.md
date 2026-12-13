@@ -16,7 +16,7 @@ In a strict custom interview, the controller asks the supplied questions directl
 
 The system message identifies the model as a professional mock interviewer. It establishes role, level and scope, treats submitted material as untrusted data, and requires a JSON response. It also instructs the interviewer to keep expected answers hidden and avoid asking for sensitive personal information. The operation-specific instruction follows this shared text.
 
-The user message contains a JSON object assembled from allowlisted fields. Groq and Ollama use separate `system` and `user` messages. Gemini receives a `systemInstruction` and a separate content part. The server selects the model. Groq GPT-OSS uses low reasoning effort. The Ollama adapter requests non-streaming JSON.
+The user message contains a JSON object assembled from allowlisted fields. Groq and Ollama use separate `system` and `user` messages. Gemini receives a `systemInstruction` and a separate content part. The server selects the model. Groq GPT-OSS uses low reasoning effort. Ollama receives an operation-specific JSON Schema, a fixed seed of 42 and temperature zero. Its question schema requires the requested plan length. Its evaluation schema requires a feedback entry keyed by each submitted question ID. The adapter converts those entries into the same feedback list used by the other providers and runs the application validators. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 
 | Input | Maximum sent per field |
 | --- | --- |
@@ -41,7 +41,7 @@ The dimensions are **technical correctness**, **depth**, **problem solving**, **
 
 ## Failure and verification
 
-A failed base plan can select a separately consented Gemini fallback, configured local Ollama or the offline bank. A failed follow-up leaves the prepared question available. Evaluation can be retried after cooldown with saved answers. Returned JSON is checked for structure, ID matching and numeric bounds. Factual accuracy, relevance and grading consistency require model-specific assessment.
+A failed base plan can select a separately consented Gemini fallback, configured local Ollama or the offline bank. A failed follow-up leaves the prepared question available. Evaluation can be retried after cooldown with saved answers. The ledger extracts reported metering independently of completion text, including when a response has missing choices, invalid JSON inside the completion, or an HTTP error body carrying usage. Missing metering remains unknown. Returned JSON is checked for structure, ID matching and numeric bounds. Factual accuracy, relevance and grading consistency require model-specific assessment.
 
 Run the provider contract tests from the repository root and use the live benchmark with a configured model. The benchmark sends three synthetic SQL answers with opaque IDs and reports whether the detailed, partial and off-topic answers appear in that order, along with provider-reported usage. [Benchmark](../scripts/benchmark_ai.py) · [Deterministic practice benchmark](PRACTICE_BENCHMARK.md)
 
