@@ -188,6 +188,8 @@ async function pdfText(data) {
   try {return await Promise.race([extract(),deadline]);}
   catch (e) {
     if(e?.name==="PasswordException") throw new Error("Choose an unlocked PDF or paste its text.");
+    if(["InvalidPDFException","FormatError","UnknownErrorException"].includes(e?.name))
+      throw new Error("The PDF could not be read. Export a new text-based PDF or paste its text.");
     throw e;
   } finally {
     clearTimeout(timeout);
@@ -202,7 +204,7 @@ export async function parseLocalResume(file) {
   if(!file?.size || file.size>FILE_LIMIT) throw new Error("Choose a nonempty resume up to 4 MiB.");
   const name=String(file.name || "").split(/[\\/]/).pop(), ext=name.split(".").pop().toLowerCase();
   const mime=String(file.type || "").split(";")[0].toLowerCase();
-  if(!Object.hasOwn(FORMATS,ext)) throw new Error("Choose a TXT, PDF or DOCX resume.");
+  if(!name.includes(".") || !Object.hasOwn(FORMATS,ext)) throw new Error("Choose a TXT, PDF or DOCX resume.");
   if(mime && mime!=="application/octet-stream" && !FORMATS[ext].includes(mime)) throw new Error("The file type and filename do not match.");
   const bytes=new Uint8Array(await file.arrayBuffer());
   let text;
