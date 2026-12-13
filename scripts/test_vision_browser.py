@@ -24,7 +24,7 @@ PAGE = b"""<!doctype html><meta charset="utf-8"><title>Local vision test</title>
 <canvas width="256" height="256"></canvas><script type="module" src="/check.js"></script>"""
 
 CHECK = b"""
-import {createCameraTracker} from './vision-runtime.js';
+import {createCameraTracker,loadPhoneDetector} from './vision-runtime.js';
 let detector;
 const violations = [];
 addEventListener('securitypolicyviolation', e => violations.push(e.blockedURI));
@@ -46,8 +46,25 @@ try {
   canvas.width=480;
   canvas.height=Math.round(canvas.width*image.height/image.width);
   context.drawImage(image,0,0,canvas.width,canvas.height);
-  const photo=detector.detect(canvas,Math.max(first+500,performance.now()));
-  result={faces:blank.count,blankPhone:blank.phone,photoPhone:photo.phone,
+  // Include the complete phone with surrounding space as it would appear in a webcam.
+  const sizes=[1,0.72,0.48,0.30];
+  const observed=[];
+  canvas.width=640; canvas.height=480;
+  for (const [i,size] of sizes.entries()) {
+    const scale=size*Math.min(canvas.width/image.width,canvas.height/image.height);
+    const w=scale*image.width,h=scale*image.height;
+    context.fillStyle='#a0a0a0';
+    context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+    observed.push(detector.detect(canvas,first+(i+1)*550).phone);
+  }
+  const raw=await loadPhoneDetector();
+  let labels;
+  try {
+    await raw.setOptions({categoryAllowlist:[],scoreThreshold:0.1,maxResults:6});
+    labels=raw.detectForVideo(canvas,performance.now()).detections.map(d=>d.categories.map(c=>[c.categoryName,c.score]));
+  } finally {raw.close();}
+  result={faces:blank.count,blankPhone:blank.phone,photoPhone:observed.includes(true),observed,labels,
     elapsed_ms:Math.round(performance.now()-started)};
 } catch (e) { result = {error:e.message || String(e)}; }
 finally { detector?.close(); }
