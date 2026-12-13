@@ -194,7 +194,7 @@ def run(browser, assets, phone_image=None):
     result = results[0]
     if result.get("faces") != 0 or result.get("error"):
         raise RuntimeError(f"Expected zero faces in the blank image: {result}")
-    if result.get("blankPhone") is not False or result.get("photoPhone") is not True:
+    if result.get("blankPhone") is not False or result.get("heldPhone") is not True:
         raise RuntimeError(f"Expected no phone in blank frame and a phone in labelled photograph: {result}")
     if violations or result.get("violations"):
         raise RuntimeError(f"Browser content-security policy blocked a runtime request: {violations or result['violations']}")
@@ -203,7 +203,7 @@ def run(browser, assets, phone_image=None):
     if not required <= visited or not any(p.endswith(".wasm") for p in visited):
         raise RuntimeError(f"Missing expected local SDK/model requests: {sorted(visited)}")
     print(f"PASS MediaPipe {VERSION}: zero faces and phones on blank frame; cell phone found in "
-          f"labelled photograph. Local model test took {result['elapsed_ms']} ms; external runtime requests: 0.")
+          f"labelled handheld photograph. Isolated product image detections: {result['observed']}. Local model test took {result['elapsed_ms']} ms; external runtime requests: 0.")
 
 
 if __name__ == "__main__":
