@@ -23,6 +23,24 @@ class InterviewLifecycleTests(unittest.TestCase):
         return core.submit_answer(self.db,self.user,session["id"],{
             "question_id":session["current_question_id"],"text":text,"event_id":eid,"skip":skip})
 
+    def test_language_rotation_persists_and_accepts_mixed_answers(self):
+        s = self.create(languages=["hi","en"], skills=["SQL"], max_questions=2)
+        self.assertEqual([q["language"] for q in s["questions"]], ["hi","en"])
+        self.assertIn("कैसे", s["questions"][0]["text"])
+        s = self.answer(s, text="मैं SQL queries test करता हूँ।")
+        self.assertEqual(s["questions"][0]["answer"], "मैं SQL queries test करता हूँ।")
+        s = self.answer(s, text="I check the execution plan.", eid="second")
+        report = core.get_report(self.db, self.user, s["id"])
+        self.assertEqual(report["config"]["languages"], ["hi","en"])
+        self.assertIsNone(report["overall_score"])
+
+    def test_custom_language_without_local_bank_preserves_original(self):
+        s = self.create(mode="custom", languages=["it"], custom_questions=["Come funziona SQL?"])
+        self.assertEqual(s["questions"][0]["text"], "Come funziona SQL?")
+        self.assertEqual(s["questions"][0]["language"], "it")
+        with self.assertRaises(core.DomainError):
+            core.validate_config({"languages":[]})
+
     def test_custom_exact_order_content_and_no_followups(self):
         texts = ["  Keep my exact wording?  ", "Give a second example."]
         session = self.create(mode="custom", custom_questions=texts, followups=True)

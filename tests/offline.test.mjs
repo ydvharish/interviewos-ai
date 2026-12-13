@@ -3,6 +3,19 @@ import assert from "node:assert/strict";
 import {prepareSession,applyEvent,applyAnswer,makeReport} from "../web/offline.js";
 import {pdfFromPages,reportSections} from "../web/report.js";
 
+test("language selection rotates prompts, retains custom wording and accepts mixed-script answers", () => {
+  const s = prepareSession({mode:"auto",skills:["SQL"],languages:["hi","en","hi-Latn"],max_questions:3},0);
+  assert.deepEqual(s.questions.map(q=>q.language),["hi","en","hi-Latn"]);
+  assert.match(s.questions[0].text,/कैसे/);
+  assert.match(s.questions[2].text,/kaise/);
+  applyAnswer(s,{question_id:"q1",event_id:"mixed",text:"मैं SQL indexes use करता हूँ।"},1);
+  assert.equal(makeReport(s).questions[0].answer,"मैं SQL indexes use करता हूँ।");
+  const exact=prepareSession({mode:"custom",languages:["it"],custom_questions:["  Come funziona SQL?  "]},0);
+  assert.equal(exact.questions[0].text,"  Come funziona SQL?  ");
+  assert.equal(exact.questions[0].language,"it");
+  assert.throws(()=>prepareSession({languages:["it"],max_questions:1}),/custom questions/);
+});
+
 const custom = {mode:"custom",custom_questions:["  One?","Two?"],strict_custom:true};
 test("strict custom preserves exact prompts and stable order, even after short answers", () => {
   const s = prepareSession(custom,0);
