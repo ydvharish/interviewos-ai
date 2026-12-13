@@ -1,0 +1,50 @@
+name: Publish practice demo
+on:
+  push:
+    branches: [feature/interviewos-ai-platform]
+    paths:
+      - 'web/**'
+      - 'index.html'
+      - 'scripts/install_vision.py'
+      - 'scripts/install_resume_assets.py'
+      - '.github/workflows/portfolio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: interviewos-pages
+  cancel-in-progress: true
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python scripts/install_vision.py
+      - run: python scripts/install_resume_assets.py
+      - name: Assemble browser-only application
+        run: |
+          mkdir -p site
+          cp index.html site/
+          cp -R web site/web
+          rm site/web/manage.html site/web/manage.css site/web/manage.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish device-only portfolio
+        id: deploy
+        uses: actions/deploy-pages@v4
