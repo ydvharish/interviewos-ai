@@ -56,7 +56,7 @@ jobs:
           python scripts/install_vision.py
           python scripts/test_vision_browser.py /usr/bin/google-chrome
       - name: Exercise bundled English speech recognition
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           python scripts/install_speech.py
           python scripts/test_local_speech_browser.py --browser /usr/bin/google-chrome
